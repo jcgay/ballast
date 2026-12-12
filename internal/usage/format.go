@@ -2,6 +2,7 @@ package usage
 
 import (
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -16,7 +17,8 @@ func Bytes(n int64) string {
 	f := float64(n)
 	for _, u := range []string{"kB", "MB", "GB", "TB"} {
 		f /= 1000
-		if f < 1000 || u == "TB" {
+		// compare the rounded value, or 999_950 would print "1000.0 kB"
+		if math.Round(f*10) < 10000 || u == "TB" {
 			return fmt.Sprintf("%.1f %s", f, u)
 		}
 	}
