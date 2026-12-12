@@ -120,6 +120,12 @@ Resolution order, same as `docker`: `--host` flag, then `--context` flag, then
 `~/.docker/config.json`, then the platform default socket. The header always
 shows which daemon is used (context name or endpoint) and its Docker version.
 
+Old daemons: `github.com/moby/moby/client` v0.6.4 refuses to negotiate below
+API 1.40 (`client.MinAPIVersion`), which would exclude Docker 18.09 (API 1.39).
+It accepts a version fixed with `client.WithAPIVersion` and converts the
+legacy `/system/df` shape itself, so ballast pings first and pins the daemon's
+version when it is below 1.40.
+
 ### Data
 
 One `/system/df` call (SDK `DiskUsage`, verbose) gives images, containers,
