@@ -387,6 +387,21 @@ func TestDanglingConfirmAndReportShowShortID(t *testing.T) {
 	}
 }
 
+// ballast removes every tag of an image, so the confirmation lists them all.
+func TestConfirmListsEveryTagOfAnImage(t *testing.T) {
+	s := snapshot(usage.Protection{})
+	s.Images = append(s.Images, usage.Object{Kind: usage.KindImage, ID: "sha256:f1f1f1f1f1f1f1", Name: "tools/lint:2", Tags: []string{"tools/lint:2", "tools/lint:latest", "mirror/lint:2"},
+		Size: 100 * mb, Unique: 100 * mb, Created: now.Add(-30 * 24 * time.Hour), LogSize: -1})
+	m := newTestModel(t, 80, 24, s)
+	keys(m, "c", "down", "down", "enter")
+	got := screen(m)
+	for _, want := range []string{"tools/lint:2", "tools/lint:latest", "mirror/lint:2"} {
+		if strings.Count(got, want) < 2 { // once in the list, once in the command
+			t.Errorf("confirmation does not list %q for the image:\n%s", want, got)
+		}
+	}
+}
+
 func TestRescanDuringScanSaysSo(t *testing.T) {
 	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
 	keys(m, "r")

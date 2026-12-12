@@ -55,6 +55,11 @@ func (m *model) confirmLines() []string {
 			l += faintStyle.Render(" in use, Docker will refuse")
 		}
 		objs = append(objs, l)
+		if len(o.Tags) > 1 { // removing the image untags them all
+			for _, t := range o.Tags[1:] {
+				objs = append(objs, strings.Repeat(" ", 2+sizeCol+2)+t)
+			}
+		}
 	}
 	mid := []string{"", "frees about " + boldStyle.Render(usage.Bytes(p.Estimate)), ""}
 	var cmds []string
