@@ -31,7 +31,7 @@ func TestPlans24h(t *testing.T) {
 	}{
 		{CleanBuildCache, []string{"[build 2/3] COPY . ."}, 3000000, true,
 			[]string{"docker builder prune --all --force --filter until=24h"}},
-		{CleanDangling, []string{"<none>"}, 100000000, false, []string{"docker image prune --force --filter until=24h"}},
+		{CleanDangling, []string{"<none>"}, 100000000, false, []string{"docker rmi bbb2"}},
 		{CleanUnused, []string{"example/app:1.0", "example/app:2.0"}, 100000000, true,
 			[]string{"docker rmi example/app:1.0 example/app:2.0"}},
 		{CleanStopped, []string{"old-job"}, 5000, false, []string{"docker rm old-job"}},
