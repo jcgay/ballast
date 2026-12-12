@@ -50,8 +50,6 @@ func (m *model) detailLines(n *Node, w int) []string {
 	}
 	if len(o.Users) > 0 {
 		lines = append(lines, kv(w, "used by", strings.Join(o.Users, ", ")))
-	} else if o.InUse {
-		lines = append(lines, kv(w, "used by", "in use"))
 	}
 	if o.Project != "" {
 		lines = append(lines, kv(w, "project", o.Project))
