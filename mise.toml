@@ -25,3 +25,7 @@ run = "test -z \"$(gofmt -l .)\" || { echo 'unformatted files:'; gofmt -l .; exi
 [tasks.fake]
 description = "Serve the demo Docker daemon (args go to fakedocker, e.g. -addr 127.0.0.1:2400)"
 run = "go run ./internal/cmd/fakedocker"
+
+[tasks.qa-seed]
+description = "Seed a throwaway QA Docker daemon: mise run qa-seed tcp://127.0.0.1:23751"
+run = ".agents/qa/seed.sh"
