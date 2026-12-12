@@ -4,11 +4,12 @@
     {"Id":"sha256:aaa1","ParentId":"","RepoTags":["shop/web:1.0"],"RepoDigests":[],"Created":1700000000,"Size":200000000,"SharedSize":50000000,"VirtualSize":200000000,"Labels":{},"Containers":1},
     {"Id":"sha256:bbb2","ParentId":"","RepoTags":["<none>:<none>"],"RepoDigests":[],"Created":1700000100,"Size":100000000,"SharedSize":0,"VirtualSize":100000000,"Labels":null,"Containers":0},
     {"Id":"sha256:ccc3","ParentId":"","RepoTags":["example/app:1.0"],"RepoDigests":[],"Created":1700000200,"Size":150000000,"SharedSize":50000000,"VirtualSize":150000000,"Labels":{},"Containers":0},
-    {"Id":"sha256:ddd4","ParentId":"","RepoTags":["example/app:2.0"],"RepoDigests":[],"Created":1700000300,"Size":160000000,"SharedSize":-1,"VirtualSize":160000000,"Labels":{},"Containers":0}
+    {"Id":"sha256:ddd4","ParentId":"","RepoTags":["example/app:2.0"],"RepoDigests":[],"Created":1700000300,"Size":160000000,"SharedSize":-1,"VirtualSize":160000000,"Labels":{},"Containers":0},
+    {"Id":"sha256:eee5","ParentId":"","RepoTags":["example/batch:1.0"],"RepoDigests":[],"Created":1700000350,"Size":120000000,"SharedSize":20000000,"VirtualSize":120000000,"Labels":{},"Containers":1}
   ],
   "Containers": [
     {"Id":"c1","Names":["/shop-web-1"],"Image":"shop/web:1.0","ImageID":"sha256:aaa1","Command":"run","Created":1700000400,"Ports":[],"SizeRw":1000,"SizeRootFs":200001000,"Labels":{"com.docker.compose.project":"shop"},"State":"running","Status":"Up 2 hours","Mounts":[{"Type":"volume","Name":"shop_db","Source":"/var/lib/docker/volumes/shop_db/_data","Destination":"/data","Driver":"local","Mode":"z","RW":true,"Propagation":""}]},
-    {"Id":"c2","Names":["/old-job"],"Image":"example/app:1.0","ImageID":"sha256:ccc3","Command":"run","Created":1699700000,"Ports":[],"SizeRw":5000,"SizeRootFs":150005000,"Labels":{},"State":"exited","Status":"Exited (0) 3 days ago","Mounts":[]}
+    {"Id":"c2","Names":["/old-job"],"Image":"example/batch:1.0","ImageID":"sha256:eee5","Command":"run","Created":1699700000,"Ports":[],"SizeRw":5000,"SizeRootFs":150005000,"Labels":{},"State":"exited","Status":"Exited (0) 3 days ago","Mounts":[]}
   ],
   "Volumes": [
     {"Name":"shop_db","Driver":"local","Mountpoint":"/var/lib/docker/volumes/shop_db/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{"com.docker.compose.project":"shop"},"Scope":"local","UsageData":{"RefCount":1,"Size":30000000}},

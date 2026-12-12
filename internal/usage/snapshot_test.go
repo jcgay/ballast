@@ -69,7 +69,7 @@ func TestFromDiskUsage139(t *testing.T) {
 			if s.Partial || !s.At.Equal(at) {
 				t.Errorf("Partial=%v At=%v", s.Partial, s.At)
 			}
-			if len(s.Images) != 4 || len(s.Containers) != 2 || len(s.Volumes) != 3 || len(s.BuildCache) != 2 {
+			if len(s.Images) != 5 || len(s.Containers) != 2 || len(s.Volumes) != 3 || len(s.BuildCache) != 2 {
 				t.Fatalf("counts: %d images, %d containers, %d volumes, %d cache", len(s.Images), len(s.Containers), len(s.Volumes), len(s.BuildCache))
 			}
 
@@ -84,8 +84,17 @@ func TestFromDiskUsage139(t *testing.T) {
 			if !web.InUse || len(web.Users) != 1 || web.Users[0] != "shop-web-1" {
 				t.Errorf("web users: %+v", web)
 			}
-			if v2 := byName(s.Images, "example/app:2.0"); v2.Shared != -1 || v2.Unique != 160000000 {
+			if v2 := byName(s.Images, "example/app:2.0"); v2.Shared != -1 || v2.Unique != -1 {
 				t.Errorf("unknown shared: %+v", v2)
+			}
+
+			for _, n := range []string{"example/app:1.0", "example/app:2.0"} {
+				if byName(s.Images, n).InUse {
+					t.Errorf("%s should be unused", n)
+				}
+			}
+			if !byName(s.Images, "example/batch:1.0").InUse {
+				t.Error("example/batch:1.0 should be in use by old-job")
 			}
 
 			ctr := byName(s.Containers, "shop-web-1")
@@ -149,5 +158,14 @@ func TestFromListsIsPartial(t *testing.T) {
 	}
 	if db := byName(s.Volumes, "shop_db"); !db.InUse || len(db.Users) != 1 {
 		t.Errorf("shop_db: %+v", db)
+	}
+}
+
+func TestContainerWithoutName(t *testing.T) {
+	for _, names := range [][]string{nil, {""}} {
+		s := FromLists(nil, []container.Summary{{ID: "c9", Names: names}}, nil, time.Time{})
+		if len(s.Containers) != 1 || s.Containers[0].Name != "" {
+			t.Errorf("names %q: %+v", names, s.Containers)
+		}
 	}
 }
