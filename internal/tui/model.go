@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -105,6 +106,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, wait(m.progress)
 	case cleanDoneMsg:
 		m.report, m.screen = clean.Report(msg), scrReport
+		m.dropGone()
 		return m, nil
 	case listsLoadedMsg, dfDoneMsg:
 		sel := m.selectedKey()
@@ -213,6 +215,31 @@ func (m *model) rebuild(sel string) {
 		}
 	}
 	m.cursor = max(min(m.cursor, len(rows)-1), 0)
+}
+
+type goneKey struct {
+	kind usage.Kind
+	id   string
+}
+
+// dropGone removes from the snapshot what the cleanup deleted, so the list
+// does not offer it again until the rescan returns. Totals are left to it.
+func (m *model) dropGone() {
+	sel := m.selectedKey()
+	gone := map[goneKey]bool{}
+	for _, r := range m.report.Results {
+		if r.Outcome == clean.Removed || r.Outcome == clean.AlreadyGone {
+			gone[goneKey{r.Object.Kind, r.Object.ID}] = true
+		}
+	}
+	keep := func(objs []usage.Object) []usage.Object {
+		return slices.DeleteFunc(slices.Clone(objs), func(o usage.Object) bool {
+			return gone[goneKey{o.Kind, o.ID}]
+		})
+	}
+	m.snap.Images, m.snap.Containers = keep(m.snap.Images), keep(m.snap.Containers)
+	m.snap.Volumes, m.snap.BuildCache = keep(m.snap.Volumes), keep(m.snap.BuildCache)
+	m.rebuild(sel)
 }
 
 func (m *model) hasGroup(label string) bool {

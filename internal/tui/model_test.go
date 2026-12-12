@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -505,5 +506,31 @@ func TestRunningHintMatchesQuitKey(t *testing.T) {
 	keys(m, "c", "down", "down", "enter", "y")
 	if m.screen != scrRunning || !strings.Contains(screen(m), "q quit") {
 		t.Errorf("running screen hint lacks q quit (screen %v):\n%s", m.screen, screen(m))
+	}
+}
+
+// Until the rescan returns, the list must not show what the cleanup just
+// removed (or found already gone), and must keep what it did not remove.
+func TestReportDropsRemovedObjectsFromList(t *testing.T) {
+	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
+	keys(m, "c", "down", "down", "enter", "y")
+	s := m.snap.Images
+	send(m, cleanDoneMsg(clean.Report{Results: []clean.Result{
+		{Object: s[1], Outcome: clean.Removed},
+		{Object: s[2], Outcome: clean.Failed, Reason: "conflict"},
+		{Object: s[3], Outcome: clean.AlreadyGone},
+		{Object: s[4], Outcome: clean.Skipped, Reason: "in use"},
+	}}))
+	keys(m, "x") // back to the list
+	var got []string
+	for _, o := range m.snap.Images {
+		got = append(got, o.Name)
+	}
+	want := []string{"shop/web:1.5.0", "shop/web:1.3.0", "shop/web:1.1.0", "base/store:16", "<none>"}
+	if !slices.Equal(got, want) {
+		t.Errorf("images after the report = %v, want %v", got, want)
+	}
+	if strings.Contains(screen(m), "shop/web:1.4.0") {
+		t.Error("the removed image is still on screen")
 	}
 }
