@@ -71,7 +71,7 @@ func img(n int, labels map[string]string) image.Summary {
 }
 
 // planOf plans the given images from the fake's current lists.
-func planOf(f *fake, c usage.Cleanup, objs ...usage.Object) usage.Plan {
+func planOf(c usage.Cleanup, objs ...usage.Object) usage.Plan {
 	return usage.Plan{Cleanup: c, Objects: objs}
 }
 
@@ -84,7 +84,7 @@ func TestRunRemovesAndContinuesAfterRefusal(t *testing.T) {
 		removeErr: map[string]error{"app2:1": errors.New("conflict: image is being used")}}
 	objs := snapshotImages(f)
 	var calls [][2]int
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, objs...), usage.Protection{}, func(d, n int) { calls = append(calls, [2]int{d, n}) })
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, func(d, n int) { calls = append(calls, [2]int{d, n}) })
 	got := []Outcome{r.Results[0].Outcome, r.Results[1].Outcome, r.Results[2].Outcome}
 	if !slices.Equal(got, []Outcome{Removed, Failed, Removed}) {
 		t.Fatalf("outcomes = %v", got)
@@ -104,7 +104,7 @@ func TestRunAlreadyGone(t *testing.T) {
 	f := &fake{images: []image.Summary{img(1, nil), img(2, nil)}}
 	objs := snapshotImages(f)
 	f.images = f.images[:1]
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, objs...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
 	if r.Results[0].Outcome != Removed || r.Results[1].Outcome != AlreadyGone {
 		t.Fatalf("results = %+v", r.Results)
 	}
@@ -116,7 +116,7 @@ func TestRunAlreadyGone(t *testing.T) {
 func TestRunRemoveNotFoundIsAlreadyGone(t *testing.T) {
 	f := &fake{images: []image.Summary{img(1, nil)},
 		removeErr: map[string]error{"app1:1": fmt.Errorf("no such image: %w", cerrdefs.ErrNotFound)}}
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
 	if r.Results[0].Outcome != AlreadyGone || r.Reclaimed != 0 {
 		t.Fatalf("%+v reclaimed %d", r.Results[0], r.Reclaimed)
 	}
@@ -126,7 +126,7 @@ func TestRunSkipsNewlyProtected(t *testing.T) {
 	f := &fake{images: []image.Summary{img(1, nil)}}
 	objs := snapshotImages(f)
 	f.images[0].Labels = map[string]string{usage.ProtectLabel: "true"}
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, objs...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
 	if r.Results[0].Outcome != Skipped || r.Results[0].Reason != "protected" || len(f.removed) != 0 {
 		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
 	}
@@ -139,7 +139,7 @@ func TestRunSkipsNewlyInUse(t *testing.T) {
 	f.volumes = []volume.Volume{{Name: "data"}}
 	vol := usage.FromLists(nil, nil, f.volumes, time.Now()).Volumes
 	f.containers[0].Mounts = []container.MountPoint{{Type: "volume", Name: "data"}}
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, append(objs, vol...)...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, append(objs, vol...)...), usage.Protection{}, nil)
 	for _, res := range r.Results {
 		if res.Outcome != Skipped || res.Reason != "in use by web" {
 			t.Errorf("%+v", res)
@@ -154,7 +154,7 @@ func TestRunSkipsContainerNowRunning(t *testing.T) {
 	f := &fake{containers: []container.Summary{{ID: "c1", Names: []string{"/web"}, State: "exited"}}}
 	objs := usage.FromLists(nil, f.containers, nil, time.Now()).Containers
 	f.containers[0].State = "running"
-	r := Run(t.Context(), f, planOf(f, usage.CleanStopped, objs...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.CleanStopped, objs...), usage.Protection{}, nil)
 	if r.Results[0].Outcome != Skipped || r.Results[0].Reason != "running" || len(f.removed) != 0 {
 		t.Fatalf("%+v", r.Results[0])
 	}
@@ -168,7 +168,7 @@ func TestRunNeverForces(t *testing.T) {
 	}
 	s := usage.FromLists(f.images, f.containers, f.volumes, time.Now())
 	objs := slices.Concat(s.Images, s.Containers, s.Volumes)
-	r := Run(t.Context(), f, planOf(f, usage.DeleteOne, objs...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.DeleteOne, objs...), usage.Protection{}, nil)
 	for _, res := range r.Results {
 		if res.Outcome != Removed {
 			t.Fatalf("%+v", res)
@@ -198,8 +198,8 @@ func TestRunImageStopsAtFirstFailingTag(t *testing.T) {
 	i := img(1, nil)
 	i.RepoTags = []string{"a:1", "b:1", "c:1"}
 	f := &fake{images: []image.Summary{i}, removeErr: map[string]error{"b:1": errors.New("boom")}}
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
-	if r.Results[0].Outcome != Failed || r.Results[0].Reason != "boom" || !slices.Equal(f.removed, []string{"a:1", "b:1"}) {
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != Failed || r.Results[0].Reason != "untagged a:1; b:1: boom" || !slices.Equal(f.removed, []string{"a:1", "b:1"}) {
 		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
 	}
 }
@@ -208,7 +208,7 @@ func TestRunListFailureDeletesNothing(t *testing.T) {
 	f := &fake{images: []image.Summary{img(1, nil), img(2, nil)}}
 	objs := snapshotImages(f)
 	f.listErr = errors.New("daemon gone")
-	r := Run(t.Context(), f, planOf(f, usage.CleanUnused, objs...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
 	if len(r.Results) != 2 || len(f.removed) != 0 {
 		t.Fatalf("%+v removed %v", r.Results, f.removed)
 	}
@@ -251,5 +251,76 @@ func TestBuildCachePruneErrorIsFailed(t *testing.T) {
 	r := Run(t.Context(), f, usage.Plan{Cleanup: usage.CleanBuildCache, Age: time.Hour}, usage.Protection{}, nil)
 	if len(f.prunes) != 1 || len(r.Results) != 1 || r.Results[0].Outcome != Failed || r.Results[0].Reason != "disk on fire" {
 		t.Fatalf("%+v prunes %d", r, len(f.prunes))
+	}
+}
+
+func TestRunImageNotFoundTagContinues(t *testing.T) {
+	i := img(1, nil)
+	i.RepoTags = []string{"a:1", "b:1"}
+	f := &fake{images: []image.Summary{i}, removeErr: map[string]error{"a:1": cerrdefs.ErrNotFound}}
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != Removed || !slices.Equal(f.removed, []string{"a:1", "b:1"}) {
+		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
+	}
+	f = &fake{images: []image.Summary{i}, removeErr: map[string]error{"a:1": cerrdefs.ErrNotFound, "b:1": cerrdefs.ErrNotFound}}
+	r = Run(t.Context(), f, planOf(usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != AlreadyGone {
+		t.Fatalf("%+v", r.Results[0])
+	}
+}
+
+func TestRunSkipsImageWhoseTagsChanged(t *testing.T) {
+	f := &fake{images: []image.Summary{img(1, nil), {ID: "sha256:abcdef012345" + fmt.Sprintf("%052d", 9), Size: 10}}}
+	objs := snapshotImages(f)
+	f.images[0].RepoTags = append(f.images[0].RepoTags, "app:keep")
+	f.images[1].RepoTags = []string{"app:keep"} // dangling since tagged
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
+	for _, res := range r.Results {
+		if res.Outcome != Skipped || res.Reason != "tags changed" {
+			t.Errorf("%+v", res)
+		}
+	}
+	if len(f.removed) != 0 {
+		t.Errorf("removed %v", f.removed)
+	}
+}
+
+func TestRunCancelledSkipsRemaining(t *testing.T) {
+	f := &fake{images: []image.Summary{img(1, nil), img(2, nil)}}
+	ctx, cancel := context.WithCancel(t.Context())
+	objs := snapshotImages(f)
+	r := Run(ctx, f, planOf(usage.CleanUnused, objs...), usage.Protection{}, func(done, _ int) {
+		if done == 1 {
+			cancel()
+		}
+	})
+	if r.Results[0].Outcome != Removed || r.Results[1].Outcome != Skipped || r.Results[1].Reason != "cancelled" || len(f.removed) != 1 {
+		t.Fatalf("%+v removed %v", r.Results, f.removed)
+	}
+}
+
+func TestBuildCachePruneNeedsAge(t *testing.T) {
+	f := &fake{}
+	r := Run(t.Context(), f, usage.Plan{Cleanup: usage.CleanBuildCache}, usage.Protection{}, nil)
+	if len(f.prunes) != 0 || len(r.Results) != 1 || r.Results[0].Outcome != Failed || r.Results[0].Reason != "no minimum age" {
+		t.Fatalf("%+v prunes %d", r, len(f.prunes))
+	}
+}
+
+func TestRunSkipsProtectedByNameThroughClosure(t *testing.T) {
+	f := &fake{
+		images:     []image.Summary{img(1, nil)},
+		containers: []container.Summary{{ID: "c1", Names: []string{"/web"}, ImageID: img(1, nil).ID, State: "exited"}},
+	}
+	s := usage.FromLists(f.images, f.containers, nil, time.Now())
+	objs := slices.Concat(s.Images, s.Containers)
+	r := Run(t.Context(), f, planOf(usage.DeleteOne, objs...), usage.Protection{Names: []string{"web"}}, nil)
+	for _, res := range r.Results {
+		if res.Outcome != Skipped || res.Reason != "protected" {
+			t.Errorf("%+v", res)
+		}
+	}
+	if len(f.removed) != 0 {
+		t.Errorf("removed %v", f.removed)
 	}
 }

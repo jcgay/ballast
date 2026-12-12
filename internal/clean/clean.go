@@ -63,7 +63,10 @@ func Run(ctx context.Context, d Docker, p usage.Plan, prot usage.Protection, pro
 	}
 	var r Report
 	for i, o := range p.Objects {
-		res := runOne(ctx, d, fresh, p, o)
+		res := Result{o, Skipped, "cancelled"}
+		if ctx.Err() == nil {
+			res = runOne(ctx, d, fresh, p, o)
+		}
 		if res.Outcome == Removed {
 			r.Reclaimed += max(size(res.Object), 0)
 		}
@@ -108,14 +111,15 @@ func runOne(ctx context.Context, d Docker, fresh usage.Snapshot, p usage.Plan, o
 	if reason := refuse(cur, p); reason != "" {
 		return Result{o, Skipped, reason}
 	}
-	err := remove(ctx, d, cur)
-	switch {
-	case err == nil:
-		return Result{o, Removed, ""}
-	case errdefs.IsNotFound(err):
-		return Result{o, AlreadyGone, ""}
+	if o.Kind == usage.KindImage && (o.Dangling != cur.Dangling || !isSubset(cur.Tags, o.Tags)) {
+		return Result{o, Skipped, "tags changed"}
 	}
-	return Result{o, Failed, err.Error()}
+	outcome, reason := remove(ctx, d, o)
+	return Result{o, outcome, reason}
+}
+
+func isSubset(sub, set []string) bool {
+	return !slices.ContainsFunc(sub, func(t string) bool { return !slices.Contains(set, t) })
 }
 
 func find(s usage.Snapshot, o usage.Object) (usage.Object, bool) {
@@ -142,30 +146,61 @@ func refuse(cur usage.Object, p usage.Plan) string {
 	return ""
 }
 
-func remove(ctx context.Context, d Docker, o usage.Object) error {
+// remove deletes what the user saw in the plan: o's own tags, never the
+// fresh ones.
+func remove(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
+	var err error
 	switch o.Kind {
 	case usage.KindImage:
-		refs := o.Tags
-		if o.Dangling {
-			id := strings.TrimPrefix(o.ID, "sha256:")
-			refs = []string{id[:min(12, len(id))]}
-		}
-		for _, ref := range refs {
-			if _, err := d.ImageRemove(ctx, ref, client.ImageRemoveOptions{PruneChildren: true}); err != nil {
-				return err
-			}
-		}
+		return removeImage(ctx, d, o)
 	case usage.KindContainer:
-		_, err := d.ContainerRemove(ctx, o.ID, client.ContainerRemoveOptions{})
-		return err
+		_, err = d.ContainerRemove(ctx, o.ID, client.ContainerRemoveOptions{})
 	case usage.KindVolume:
-		_, err := d.VolumeRemove(ctx, o.Name, client.VolumeRemoveOptions{})
-		return err
+		_, err = d.VolumeRemove(ctx, o.Name, client.VolumeRemoveOptions{})
 	}
-	return nil
+	switch {
+	case err == nil:
+		return Removed, ""
+	case errdefs.IsNotFound(err):
+		return AlreadyGone, ""
+	}
+	return Failed, err.Error()
+}
+
+func removeImage(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
+	refs := o.Tags
+	if o.Dangling {
+		id := strings.TrimPrefix(o.ID, "sha256:")
+		refs = []string{id[:min(12, len(id))]}
+	}
+	var untagged []string
+	gone := 0
+	for _, ref := range refs {
+		// shortcut: removal is by tag name, so a tag moved to another image since the
+		// re-check would untag that one; Docker has no remove-by-tag-and-ID, upgrade if it gets one.
+		_, err := d.ImageRemove(ctx, ref, client.ImageRemoveOptions{PruneChildren: true})
+		switch {
+		case err == nil:
+			untagged = append(untagged, ref)
+		case errdefs.IsNotFound(err):
+			gone++
+		default:
+			if len(untagged) > 0 {
+				return Failed, fmt.Sprintf("untagged %s; %s: %v", strings.Join(untagged, ", "), ref, err)
+			}
+			return Failed, err.Error()
+		}
+	}
+	if gone == len(refs) {
+		return AlreadyGone, ""
+	}
+	return Removed, ""
 }
 
 func pruneCache(ctx context.Context, d Docker, age time.Duration) Report {
+	if age <= 0 {
+		return Report{Results: []Result{{Outcome: Failed, Reason: "no minimum age"}}}
+	}
 	dur := age.String()
 	if age%time.Hour == 0 {
 		dur = fmt.Sprintf("%dh", int(age.Hours()))
