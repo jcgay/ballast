@@ -1,0 +1,58 @@
+# https://goreleaser.com
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+
+# `brews` is deprecated in favor of `homebrew_casks`, but still supported: a cask
+# would land in Casks/ and be shadowed by the root formula the tap already ships.
+brews:
+  - repository:
+      owner: jcgay
+      name: homebrew-jcgay
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    directory: . # formulae live at the repo root, not in Formula/
+    homepage: "https://github.com/jcgay/ballast"
+    description: "Show what takes disk space on a Docker daemon and free it safely"
+
+dockers_v2:
+  - images:
+      - ghcr.io/jcgay/ballast
+    tags:
+      - "{{ .Version }}"
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/arm64
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
