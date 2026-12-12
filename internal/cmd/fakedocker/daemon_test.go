@@ -53,3 +53,22 @@ func TestDeletionsMutateStateOrAreRefused(t *testing.T) {
 		})
 	}
 }
+
+func TestInspectImageByTag(t *testing.T) {
+	d, err := newDaemon(demo, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := d.handler()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/v1.47/images/shop/web:latest/json", nil))
+	var got struct{ ID string }
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || !strings.HasPrefix(got.ID, "sha256:") {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/v1.47/images/nope:1/json", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("unknown image: status %d", rec.Code)
+	}
+}

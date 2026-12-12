@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/image"
 	"github.com/moby/moby/client"
 
 	"github.com/jcgay/ballast/internal/usage"
@@ -18,6 +19,7 @@ import (
 // Docker is the part of *client.Client that Run needs.
 type Docker interface {
 	ImageList(context.Context, client.ImageListOptions) (client.ImageListResult, error)
+	ImageInspect(context.Context, string, ...client.ImageInspectOption) (client.ImageInspectResult, error)
 	ContainerList(context.Context, client.ContainerListOptions) (client.ContainerListResult, error)
 	VolumeList(context.Context, client.VolumeListOptions) (client.VolumeListResult, error)
 	ImageRemove(context.Context, string, client.ImageRemoveOptions) (client.ImageRemoveResult, error)
@@ -63,11 +65,11 @@ func Run(ctx context.Context, d Docker, p usage.Plan, prot usage.Protection, pro
 	}
 	var r Report
 	for i, o := range p.Objects {
-		res := Result{o, Skipped, "cancelled"}
+		res, kept := Result{o, Skipped, "cancelled"}, false
 		if ctx.Err() == nil {
-			res = runOne(ctx, d, fresh, p, o)
+			res, kept = runOne(ctx, d, fresh, p, o)
 		}
-		if res.Outcome == Removed {
+		if res.Outcome == Removed && !kept {
 			r.Reclaimed += max(size(res.Object), 0)
 		}
 		r.Results = append(r.Results, res)
@@ -103,22 +105,28 @@ func recheck(ctx context.Context, d Docker, prot usage.Protection) (usage.Snapsh
 	return s, nil
 }
 
-func runOne(ctx context.Context, d Docker, fresh usage.Snapshot, p usage.Plan, o usage.Object) Result {
+// runOne also says whether Docker kept the image after removing its tags, in
+// which case nothing was freed.
+func runOne(ctx context.Context, d Docker, fresh usage.Snapshot, p usage.Plan, o usage.Object) (Result, bool) {
 	if o.Kind == usage.KindVolume && p.Cleanup != usage.DeleteOne {
-		return Result{o, Skipped, "volumes are only deleted one at a time"}
+		return Result{o, Skipped, "volumes are only deleted one at a time"}, false
 	}
 	cur, ok := find(fresh, o)
 	if !ok {
-		return Result{o, AlreadyGone, ""}
+		return Result{o, AlreadyGone, ""}, false
 	}
 	if reason := refuse(cur, p); reason != "" {
-		return Result{o, Skipped, reason}
+		return Result{o, Skipped, reason}, false
 	}
 	if o.Kind == usage.KindImage && (o.Dangling != cur.Dangling || !sameTags(cur.Tags, o.Tags)) {
-		return Result{o, Skipped, "tags changed"}
+		return Result{o, Skipped, "tags changed"}, false
+	}
+	if o.Kind == usage.KindImage {
+		outcome, reason, kept := removeImage(ctx, d, o)
+		return Result{o, outcome, reason}, kept
 	}
 	outcome, reason := remove(ctx, d, o)
-	return Result{o, outcome, reason}
+	return Result{o, outcome, reason}, false
 }
 
 func sameTags(a, b []string) bool {
@@ -149,13 +157,9 @@ func refuse(cur usage.Object, p usage.Plan) string {
 	return ""
 }
 
-// remove deletes what the user saw in the plan: o's own tags, never the
-// fresh ones.
 func remove(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
 	var err error
 	switch o.Kind {
-	case usage.KindImage:
-		return removeImage(ctx, d, o)
 	case usage.KindContainer:
 		_, err = d.ContainerRemove(ctx, o.ID, client.ContainerRemoveOptions{})
 	case usage.KindVolume:
@@ -170,33 +174,59 @@ func remove(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
 	return Failed, err.Error()
 }
 
-func removeImage(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
+// removeImage deletes what the user saw in the plan: o's own tags, never the
+// fresh ones. kept is true when Docker untagged the image but did not delete
+// it (child images, or a tag added since the plan).
+func removeImage(ctx context.Context, d Docker, o usage.Object) (outcome Outcome, reason string, kept bool) {
 	refs := o.Tags
 	if o.Dangling {
 		refs = []string{o.ID} // the full ID: a short prefix could match another image
 	}
 	var untagged []string
-	gone := 0
+	partial := func(msg string) string {
+		if len(untagged) == 0 {
+			return msg
+		}
+		return fmt.Sprintf("untagged %s; %s", strings.Join(untagged, ", "), msg)
+	}
+	gone, deleted := 0, false
 	for _, ref := range refs {
-		// shortcut: removal is by tag name, so a tag moved to another image since the
-		// re-check would untag that one; Docker has no remove-by-tag-and-ID, upgrade if it gets one.
-		_, err := d.ImageRemove(ctx, ref, client.ImageRemoveOptions{PruneChildren: true})
+		if !o.Dangling {
+			// Removal is by tag name: check the tag still names o, or it would untag another image.
+			// shortcut: the tag can still move in the milliseconds between this check and the
+			// removal; Docker has no remove-by-tag-and-ID, upgrade if it gets one.
+			cur, err := d.ImageInspect(ctx, ref)
+			switch {
+			case errdefs.IsNotFound(err):
+				gone++
+				continue
+			case err != nil:
+				return Failed, partial(fmt.Sprintf("%s: %v", ref, err)), false
+			case cur.ID != o.ID:
+				return Skipped, partial("tags changed: " + ref + " now names another image"), false
+			}
+		}
+		res, err := d.ImageRemove(ctx, ref, client.ImageRemoveOptions{PruneChildren: true})
 		switch {
 		case err == nil:
 			untagged = append(untagged, ref)
+			deleted = deleted || slices.ContainsFunc(res.Items, func(r image.DeleteResponse) bool { return r.Deleted != "" })
 		case errdefs.IsNotFound(err):
 			gone++
 		default:
-			if len(untagged) > 0 {
-				return Failed, fmt.Sprintf("untagged %s; %s: %v", strings.Join(untagged, ", "), ref, err)
+			if len(untagged) == 0 {
+				return Failed, err.Error(), false
 			}
-			return Failed, err.Error()
+			return Failed, partial(fmt.Sprintf("%s: %v", ref, err)), false
 		}
 	}
-	if gone == len(refs) {
-		return AlreadyGone, ""
+	switch {
+	case gone == len(refs):
+		return AlreadyGone, "", false
+	case !deleted:
+		return Removed, "untagged; Docker kept the image", true
 	}
-	return Removed, ""
+	return Removed, "", false
 }
 
 func pruneCache(ctx context.Context, d Docker, age time.Duration) Report {
