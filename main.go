@@ -6,9 +6,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/jcgay/ballast/internal/dockerhost"
+	"github.com/jcgay/ballast/internal/hostdisk"
+	"github.com/jcgay/ballast/internal/tui"
 	"github.com/jcgay/ballast/internal/usage"
 )
 
@@ -23,11 +28,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("ballast", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	showVersion := fs.Bool("version", false, "print the version and exit")
-	// Declared now, used by later tasks.
 	host := fs.String("host", "", "Docker daemon address")
 	dockerContext := fs.String("context", "", "Docker context name")
 	protect := fs.String("protect", "", "comma separated objects to protect")
-	fs.String("data-root", "", "Docker data root, to resolve disk usage")
+	dataRootFlag := fs.String("data-root", "", "Docker data root, to resolve disk usage")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -38,7 +42,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "ballast %s\n", version)
 		return 0
 	}
-	_ = usage.ParseProtect(*protect) // wired into the TUI later
 	ep, err := dockerhost.Resolve(dockerhost.Flags{Host: *host, Context: *dockerContext}, os.Getenv, dockerhost.ConfigDir(os.Getenv))
 	if err != nil {
 		fmt.Fprintf(stderr, "ballast: %v\n", err)
@@ -46,12 +49,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cli, _, err := dockerhost.Connect(ctx, ep)
+	cli, srv, err := dockerhost.Connect(ctx, ep)
 	if err != nil {
 		fmt.Fprintf(stderr, "ballast: %v\n", err)
 		return 1
 	}
 	defer cli.Close()
-	fmt.Fprintln(stderr, "ballast: not implemented yet")
-	return 1
+	dataRoot := hostdisk.DataRoot(*dataRootFlag, srv.DockerRootDir, srv.ID, strings.HasPrefix(ep.Host, "unix://"))
+	if _, err := tea.NewProgram(tui.New(cli, srv, usage.ParseProtect(*protect), dataRoot)).Run(); err != nil {
+		fmt.Fprintf(stderr, "ballast: %v\n", err)
+		return 1
+	}
+	return 0
 }
