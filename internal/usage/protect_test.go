@@ -58,3 +58,43 @@ func TestParseProtect(t *testing.T) {
 		t.Errorf("Names = %q", got)
 	}
 }
+
+func TestProtectReason(t *testing.T) {
+	reasons := func(s Snapshot) map[string]string {
+		m := map[string]string{}
+		for _, list := range [][]Object{s.Images, s.Containers, s.Volumes} {
+			for _, o := range list {
+				m[o.Name] = o.ProtectReason
+			}
+		}
+		return m
+	}
+	snap := func() Snapshot {
+		return FromDiskUsage(diskUsage(t, "1.47", "df-1.47.json"), time.Unix(1700001000, 0))
+	}
+
+	s := snap()
+	for i := range s.Containers {
+		if s.Containers[i].Name == "shop-web-1" {
+			s.Containers[i].Labels[ProtectLabel] = "true"
+		}
+	}
+	ParseProtect("").Apply(&s)
+	got := reasons(s)
+	for name, want := range map[string]string{
+		"shop-web-1":   "label ballast.protect=true",
+		"shop/web:1.0": "used by protected container shop-web-1",
+		"shop_db":      "used by protected container shop-web-1",
+		"orphan":       "",
+	} {
+		if got[name] != want {
+			t.Errorf("label: reason of %s = %q, want %q", name, got[name], want)
+		}
+	}
+
+	s = snap()
+	ParseProtect("ORPHA").Apply(&s)
+	if got := reasons(s)["orphan"]; got != "--protect ORPHA" {
+		t.Errorf("--protect: reason = %q", got)
+	}
+}

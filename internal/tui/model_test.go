@@ -402,6 +402,18 @@ func TestConfirmListsEveryTagOfAnImage(t *testing.T) {
 	}
 }
 
+func TestDetailsSayWhyAnObjectIsProtected(t *testing.T) {
+	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
+	keys(m, "down", "enter", "tab") // store-data
+	if got := screen(m); !strings.Contains(got, "protection used by protected container store-1") {
+		t.Errorf("no protection reason in the details:\n%s", got)
+	}
+	keys(m, "esc")
+	if strings.Contains(screen(m), "used by protected container") {
+		t.Errorf("the list must keep the short marker only:\n%s", screen(m))
+	}
+}
+
 func TestRescanDuringScanSaysSo(t *testing.T) {
 	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
 	keys(m, "r")

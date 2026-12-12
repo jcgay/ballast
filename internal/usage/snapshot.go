@@ -26,26 +26,27 @@ const composeProject = "com.docker.compose.project"
 
 // Object is one image, container, volume or build cache record.
 type Object struct {
-	Kind      Kind
-	ID        string
-	Name      string   // first tag | container name without "/" | volume name | cache description
-	Tags      []string // images only, "<none>:<none>" removed
-	Project   string   // label com.docker.compose.project
-	Labels    map[string]string
-	Size      int64 // displayed and sorted: image total, container SizeRw, volume UsageData.Size, cache Size; -1 unknown
-	Unique    int64 // images: Size - max(SharedSize,0); -1 unknown
-	Shared    int64 // images: SharedSize; -1 unknown
-	Created   time.Time
-	LastUsed  time.Time // build cache only
-	InUse     bool      // image: Containers>0; container: running/paused/restarting; volume: RefCount>0; cache: InUse
-	Users     []string  // image: names of containers using it; volume: names of containers mounting it
-	State     string    // containers
-	ImageID   string    // containers
-	Volumes   []string  // containers: mounted volume names
-	Dangling  bool      // images without tags
-	Protected bool
-	Problems  []Problem
-	LogSize   int64 // containers, host mode only; -1 unknown
+	Kind          Kind
+	ID            string
+	Name          string   // first tag | container name without "/" | volume name | cache description
+	Tags          []string // images only, "<none>:<none>" removed
+	Project       string   // label com.docker.compose.project
+	Labels        map[string]string
+	Size          int64 // displayed and sorted: image total, container SizeRw, volume UsageData.Size, cache Size; -1 unknown
+	Unique        int64 // images: Size - max(SharedSize,0); -1 unknown
+	Shared        int64 // images: SharedSize; -1 unknown
+	Created       time.Time
+	LastUsed      time.Time // build cache only
+	InUse         bool      // image: Containers>0; container: running/paused/restarting; volume: RefCount>0; cache: InUse
+	Users         []string  // image: names of containers using it; volume: names of containers mounting it
+	State         string    // containers
+	ImageID       string    // containers
+	Volumes       []string  // containers: mounted volume names
+	Dangling      bool      // images without tags
+	Protected     bool
+	ProtectReason string // why Protected: the label, a --protect name or a protected container
+	Problems      []Problem
+	LogSize       int64 // containers, host mode only; -1 unknown
 }
 
 // Totals are the sizes Docker reports per kind; Images counts shared layers once.

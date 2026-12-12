@@ -27,7 +27,13 @@ func ParseProtect(s string) Protection {
 func (p Protection) Apply(s *Snapshot) {
 	for _, list := range [][]Object{s.Images, s.Containers, s.Volumes} {
 		for i := range list {
-			list[i].Protected = list[i].Labels[ProtectLabel] == "true" || p.matches(list[i])
+			o := &list[i]
+			o.Protected, o.ProtectReason = false, ""
+			if o.Labels[ProtectLabel] == "true" {
+				o.Protected, o.ProtectReason = true, "label "+ProtectLabel+"=true"
+			} else if n := p.match(*o); n != "" {
+				o.Protected, o.ProtectReason = true, "--protect "+n
+			}
 		}
 	}
 	for _, c := range s.Containers {
@@ -35,40 +41,41 @@ func (p Protection) Apply(s *Snapshot) {
 			continue
 		}
 		for i := range s.Images {
-			if s.Images[i].ID == c.ImageID {
-				s.Images[i].Protected = true
+			if s.Images[i].ID == c.ImageID && !s.Images[i].Protected {
+				s.Images[i].Protected, s.Images[i].ProtectReason = true, "used by protected container "+c.Name
 			}
 		}
 		for i := range s.Volumes {
-			if slices.Contains(c.Volumes, s.Volumes[i].Name) {
-				s.Volumes[i].Protected = true
+			if slices.Contains(c.Volumes, s.Volumes[i].Name) && !s.Volumes[i].Protected {
+				s.Volumes[i].Protected, s.Volumes[i].ProtectReason = true, "used by protected container "+c.Name
 			}
 		}
 	}
 }
 
-func (p Protection) matches(o Object) bool {
-	for _, n := range p.Names {
-		if o.Project == n {
-			return true
+// match returns the --protect name that matches o, "" when none does.
+func (p Protection) match(o Object) string {
+	for _, name := range p.Names {
+		if o.Project == name {
+			return name
 		}
-		n = strings.ToLower(n)
+		n := strings.ToLower(name)
 		switch o.Kind {
 		case KindContainer:
 			if strings.Contains(strings.ToLower(o.Name), n) {
-				return true
+				return name
 			}
 		case KindVolume:
 			if strings.Contains(strings.ToLower(o.Name), n) {
-				return true
+				return name
 			}
 		case KindImage:
 			for _, t := range o.Tags {
 				if strings.Contains(strings.ToLower(t), n) {
-					return true
+					return name
 				}
 			}
 		}
 	}
-	return false
+	return ""
 }
