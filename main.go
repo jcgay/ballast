@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jcgay/ballast/internal/dockerhost"
+	"github.com/jcgay/ballast/internal/usage"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -25,7 +26,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// Declared now, used by later tasks.
 	host := fs.String("host", "", "Docker daemon address")
 	dockerContext := fs.String("context", "", "Docker context name")
-	fs.String("protect", "", "comma separated objects to protect")
+	protect := fs.String("protect", "", "comma separated objects to protect")
 	fs.String("data-root", "", "Docker data root, to resolve disk usage")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -37,6 +38,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "ballast %s\n", version)
 		return 0
 	}
+	_ = usage.ParseProtect(*protect) // wired into the TUI later
 	ep, err := dockerhost.Resolve(dockerhost.Flags{Host: *host, Context: *dockerContext}, os.Getenv, dockerhost.ConfigDir(os.Getenv))
 	if err != nil {
 		fmt.Fprintf(stderr, "ballast: %v\n", err)
