@@ -1,6 +1,6 @@
 # ballast: design
 
-Date: 2026-12-12. Status: draft, waiting for approval.
+Date: 2026-12-12. Status: approved.
 
 ## Intent
 
