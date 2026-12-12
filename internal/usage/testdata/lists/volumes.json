@@ -1,0 +1,5 @@
+{"Volumes":[
+  {"Name":"shop_db","Driver":"local","Mountpoint":"/var/lib/docker/volumes/shop_db/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{"com.docker.compose.project":"shop"},"Scope":"local"},
+  {"Name":"orphan","Driver":"local","Mountpoint":"/var/lib/docker/volumes/orphan/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{},"Scope":"local"},
+  {"Name":"unsized","Driver":"local","Mountpoint":"/var/lib/docker/volumes/unsized/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{},"Scope":"local"}
+],"Warnings":null}
