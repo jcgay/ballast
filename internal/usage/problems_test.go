@@ -37,14 +37,15 @@ func TestDetectProblemsOnFixture(t *testing.T) {
 	}
 	for _, o := range s.Images {
 		p, ok := has(o, ManyVersions)
-		if want := slices.Contains(o.Tags, "example/app:1.0") || slices.Contains(o.Tags, "example/app:2.0"); ok != want {
+		// 2.0 is the newest of the repository: only older versions are flagged
+		if want := slices.Contains(o.Tags, "example/app:1.0"); ok != want {
 			t.Errorf("%s ManyVersions = %v, want %v", o.Name, ok, want)
 		} else if ok && p.Detail != "2 versions of example/app" {
 			t.Errorf("detail = %q", p.Detail)
 		}
 	}
-	if got := CountProblems(s)[ManyVersions]; got != 2 {
-		t.Errorf("CountProblems ManyVersions = %d, want 2", got)
+	if got := CountProblems(s)[ManyVersions]; got != 1 {
+		t.Errorf("CountProblems ManyVersions = %d, want 1", got)
 	}
 	for _, c := range s.Containers {
 		if _, ok := has(c, LargeLog); ok && c.LogSize < 0 {
@@ -59,8 +60,8 @@ func TestDetectProblemsOnFixture(t *testing.T) {
 func TestDetectProblemsRules(t *testing.T) {
 	s := Snapshot{
 		Images: []Object{
-			{Kind: KindImage, Name: "host:5000/app:1.0", Tags: []string{"host:5000/app:1.0", "host:5000/app:latest"}},
-			{Kind: KindImage, Name: "host:5000/app:2.0", Tags: []string{"host:5000/app:2.0"}},
+			{Kind: KindImage, Name: "host:5000/app:1.0", Tags: []string{"host:5000/app:1.0", "host:5000/app:latest"}, Created: time.Unix(100, 0)},
+			{Kind: KindImage, Name: "host:5000/app:2.0", Tags: []string{"host:5000/app:2.0"}, Created: time.Unix(200, 0)},
 			{Kind: KindImage, Name: "<none>", Dangling: true},
 			{Kind: KindImage, Name: "<none>", Dangling: true},
 			{Kind: KindImage, Name: "host:5000/solo:1", Tags: []string{"host:5000/solo:1"}},
@@ -93,7 +94,7 @@ func TestDetectProblemsRules(t *testing.T) {
 	if p, _ := has(s.Images[0], ManyVersions); p.Detail != "2 versions of host:5000/app" {
 		t.Errorf("detail = %q", p.Detail)
 	}
-	for _, i := range []int{2, 3, 4} {
+	for _, i := range []int{1, 2, 3, 4} { // 2.0 is the newest of its repository
 		if len(s.Images[i].Problems) != 0 {
 			t.Errorf("image %d flagged: %v", i, s.Images[i].Problems)
 		}
@@ -108,5 +109,27 @@ func TestDetectProblemsSkipsPartialVolumes(t *testing.T) {
 	DetectProblems(&s, DefaultThresholds)
 	if len(s.Volumes[0].Problems) != 0 {
 		t.Error("partial snapshot volume flagged")
+	}
+}
+
+func TestDetectProblemsKeepsTheNewestVersion(t *testing.T) {
+	var s Snapshot
+	for _, v := range []string{"3", "1", "5", "2", "4"} { // not in age order
+		tag := "app:" + v
+		s.Images = append(s.Images, Object{Kind: KindImage, Name: tag, Tags: []string{tag}, Created: time.Unix(int64(v[0]), 0)})
+	}
+	DetectProblems(&s, DefaultThresholds)
+	var flagged []string
+	for _, o := range s.Images {
+		if len(o.Problems) > 0 {
+			flagged = append(flagged, o.Name)
+		}
+	}
+	slices.Sort(flagged)
+	if !slices.Equal(flagged, []string{"app:1", "app:2", "app:3", "app:4"}) {
+		t.Errorf("flagged = %v, want every version but app:5", flagged)
+	}
+	if got := CountProblems(s)[ManyVersions]; got != 4 {
+		t.Errorf("CountProblems ManyVersions = %d, want 4", got)
 	}
 }
