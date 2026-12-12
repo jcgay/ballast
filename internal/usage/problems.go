@@ -32,16 +32,20 @@ var DefaultThresholds = Thresholds{LargeLayer: 1_000_000_000, ManyVersions: 5, L
 // DetectProblems resets and fills Object.Problems of every object of s.
 func DetectProblems(s *Snapshot, t Thresholds) {
 	perRepo := map[string]int{}
-	for _, o := range s.Images {
+	newest := map[string]int{} // repository -> index of its most recent image
+	for i, o := range s.Images {
 		for r := range repositories(o.Tags) {
 			perRepo[r]++
+			if j, ok := newest[r]; !ok || o.Created.After(s.Images[j].Created) {
+				newest[r] = i
+			}
 		}
 	}
 	for i := range s.Images {
 		o := &s.Images[i]
 		o.Problems = nil
 		for _, r := range sortedRepos(o.Tags) {
-			if n := perRepo[r]; n >= t.ManyVersions {
+			if n := perRepo[r]; n >= t.ManyVersions && newest[r] != i { // the newest is the one to keep
 				o.Problems = append(o.Problems, Problem{ManyVersions, fmt.Sprintf("%d versions of %s", n, r)})
 			}
 		}
