@@ -23,7 +23,9 @@ type fake struct {
 	containers []container.Summary
 	volumes    []volume.Volume
 	listErr    error
-	removeErr  map[string]error // by ref
+	removeErr  map[string]error  // by ref
+	tagged     map[string]string // ref -> image ID, overrides the image list for ImageInspect
+	kept       map[string]bool   // refs whose removal untags without deleting
 	removed    []string
 	imgOpts    []client.ImageRemoveOptions
 	ctrOpts    []client.ContainerRemoveOptions
@@ -41,10 +43,24 @@ func (f *fake) ContainerList(context.Context, client.ContainerListOptions) (clie
 func (f *fake) VolumeList(context.Context, client.VolumeListOptions) (client.VolumeListResult, error) {
 	return client.VolumeListResult{Items: f.volumes}, f.listErr
 }
+func (f *fake) ImageInspect(_ context.Context, ref string, _ ...client.ImageInspectOption) (client.ImageInspectResult, error) {
+	if id, ok := f.tagged[ref]; ok {
+		return client.ImageInspectResult{InspectResponse: image.InspectResponse{ID: id}}, nil
+	}
+	for _, i := range f.images {
+		if i.ID == ref || slices.Contains(i.RepoTags, ref) {
+			return client.ImageInspectResult{InspectResponse: image.InspectResponse{ID: i.ID}}, nil
+		}
+	}
+	return client.ImageInspectResult{}, cerrdefs.ErrNotFound
+}
 func (f *fake) ImageRemove(_ context.Context, ref string, o client.ImageRemoveOptions) (client.ImageRemoveResult, error) {
 	f.imgOpts = append(f.imgOpts, o)
 	f.removed = append(f.removed, ref)
-	return client.ImageRemoveResult{}, f.removeErr[ref]
+	if f.kept[ref] {
+		return client.ImageRemoveResult{Items: []image.DeleteResponse{{Untagged: ref}}}, f.removeErr[ref]
+	}
+	return client.ImageRemoveResult{Items: []image.DeleteResponse{{Untagged: ref}, {Deleted: ref}}}, f.removeErr[ref]
 }
 func (f *fake) ContainerRemove(_ context.Context, id string, o client.ContainerRemoveOptions) (client.ContainerRemoveResult, error) {
 	f.ctrOpts = append(f.ctrOpts, o)
@@ -343,5 +359,33 @@ func TestRunRefusesVolumeOutsideDeleteOne(t *testing.T) {
 	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
 	if r.Results[0].Outcome != Skipped || r.Results[0].Reason != "volumes are only deleted one at a time" || len(f.removed) != 0 {
 		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
+	}
+}
+
+// Docker keeps an image whose last tag is removed when other images are built
+// on it: nothing is freed.
+func TestRunUntaggedButKeptFreesNothing(t *testing.T) {
+	f := &fake{images: []image.Summary{img(1, nil), img(2, nil)}, kept: map[string]bool{"app1:1": true}}
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != Removed || r.Results[0].Reason != "untagged; Docker kept the image" {
+		t.Fatalf("%+v", r.Results[0])
+	}
+	if r.Reclaimed != 80 {
+		t.Errorf("Reclaimed = %d, want 80 (app2 only)", r.Reclaimed)
+	}
+}
+
+// A tag moved to a new image after the re-check is not removed, or the new
+// image would lose it.
+func TestRunStopsAtTagMovedAfterRecheck(t *testing.T) {
+	i := img(1, nil)
+	i.RepoTags = []string{"a:1", "b:1"}
+	f := &fake{images: []image.Summary{i}, tagged: map[string]string{"b:1": "sha256:new"}}
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, snapshotImages(f)...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != Skipped || r.Results[0].Reason != "untagged a:1; tags changed: b:1 now names another image" || !slices.Equal(f.removed, []string{"a:1"}) {
+		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
+	}
+	if r.Reclaimed != 0 {
+		t.Errorf("Reclaimed = %d", r.Reclaimed)
 	}
 }

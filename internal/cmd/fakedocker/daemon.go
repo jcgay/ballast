@@ -161,6 +161,7 @@ func (d *daemon) handler() http.Handler {
 		reply(w, volume.ListResponse{Volumes: d.volumeList(false), Warnings: []string{}})
 	}))
 	mux.HandleFunc("GET /system/df", d.df)
+	mux.HandleFunc("GET /images/{name...}", d.locked(d.inspectImage)) // {name...}/json: a wildcard must end the pattern
 	mux.HandleFunc("DELETE /images/{name...}", d.locked(d.removeImage))
 	mux.HandleFunc("DELETE /containers/{id}", d.locked(d.removeContainer))
 	mux.HandleFunc("DELETE /volumes/{name}", d.locked(d.removeVolume))
@@ -302,13 +303,28 @@ func running(c *fakeContainer) bool {
 	return slices.Contains([]container.ContainerState{container.StateRunning, container.StatePaused, container.StateRestarting}, c.state)
 }
 
+func (d *daemon) findImage(ref string) int {
+	return slices.IndexFunc(d.images, func(i *fakeImage) bool {
+		return i.id == ref || i.id == "sha256:"+ref || slices.Contains(i.tags, ref)
+	})
+}
+
+func (d *daemon) inspectImage(w http.ResponseWriter, r *http.Request) {
+	ref, ok := strings.CutSuffix(r.PathValue("name"), "/json")
+	idx := d.findImage(ref)
+	if !ok || idx < 0 {
+		fail(w, http.StatusNotFound, "No such image: %s", ref)
+		return
+	}
+	i := d.images[idx]
+	reply(w, image.InspectResponse{ID: i.id, RepoTags: i.tags, Created: i.at.Format(time.RFC3339Nano)})
+}
+
 // removeImage follows docker rmi without force: a tag of a multi-tag image is
 // only untagged; an image a container uses, or an ID with several tags, is refused.
 func (d *daemon) removeImage(w http.ResponseWriter, r *http.Request) {
 	ref := r.PathValue("name")
-	idx := slices.IndexFunc(d.images, func(i *fakeImage) bool {
-		return i.id == ref || i.id == "sha256:"+ref || slices.Contains(i.tags, ref)
-	})
+	idx := d.findImage(ref)
 	if idx < 0 {
 		fail(w, http.StatusNotFound, "No such image: %s", ref)
 		return
