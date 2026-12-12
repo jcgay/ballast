@@ -24,7 +24,6 @@ type Endpoint struct {
 	Host          string    // e.g. tcp://h:2376, unix:///var/run/docker.sock
 	TLS           *TLSFiles // nil when no TLS material
 	SkipTLSVerify bool
-	FromEnv       bool // true when DOCKER_HOST drives it: Connect uses client.FromEnv
 }
 
 // ConfigDir returns $DOCKER_CONFIG or ~/.docker.
@@ -39,13 +38,21 @@ func ConfigDir(getenv func(string) string) string {
 // Resolve picks the endpoint: --host, --context, DOCKER_HOST, DOCKER_CONTEXT,
 // currentContext of config.json, then the default socket.
 func Resolve(f Flags, getenv func(string) string, configDir string) (Endpoint, error) {
+	ep, err := resolve(f, getenv, configDir)
+	if err == nil && strings.HasPrefix(ep.Host, "ssh://") {
+		return Endpoint{}, fmt.Errorf("ssh:// hosts are not supported yet (%s)", ep.Host)
+	}
+	return ep, err
+}
+
+func resolve(f Flags, getenv func(string) string, configDir string) (Endpoint, error) {
 	if f.Host != "" {
-		return Endpoint{Host: f.Host}, nil
+		return hostFlag(f.Host, getenv, configDir), nil
 	}
 	name := f.Context
 	if name == "" {
 		if h := getenv("DOCKER_HOST"); h != "" {
-			return Endpoint{Host: h, FromEnv: true}, nil
+			return hostFlag(h, getenv, configDir), nil
 		}
 		name = getenv("DOCKER_CONTEXT")
 	}
@@ -54,11 +61,39 @@ func Resolve(f Flags, getenv func(string) string, configDir string) (Endpoint, e
 	}
 	if name == "" || name == "default" {
 		if h := getenv("DOCKER_HOST"); h != "" {
-			return Endpoint{Host: h, FromEnv: true}, nil
+			return hostFlag(h, getenv, configDir), nil
 		}
 		return Endpoint{Host: defaultSocket}, nil
 	}
 	return loadContext(configDir, name)
+}
+
+// hostFlag reads the TLS variables as `docker -H` does for --host and DOCKER_HOST:
+// DOCKER_TLS_VERIFY or DOCKER_TLS turns TLS on, with the certificates of
+// DOCKER_CERT_PATH (default: the config dir) that exist; without
+// DOCKER_TLS_VERIFY the server is not verified. DOCKER_CERT_PATH alone does not
+// turn TLS on.
+func hostFlag(host string, getenv func(string) string, configDir string) Endpoint {
+	ep := Endpoint{Host: host}
+	verify := getenv("DOCKER_TLS_VERIFY") != ""
+	dir := getenv("DOCKER_CERT_PATH")
+	if !verify && getenv("DOCKER_TLS") == "" {
+		return ep
+	}
+	if dir == "" {
+		dir = configDir
+	}
+	ep.TLS = &TLSFiles{CA: existing(dir, "ca.pem"), Cert: existing(dir, "cert.pem"), Key: existing(dir, "key.pem")}
+	ep.SkipTLSVerify = !verify
+	return ep
+}
+
+func existing(dir, f string) string {
+	p := filepath.Join(dir, f)
+	if _, err := os.Stat(p); err != nil {
+		return ""
+	}
+	return p
 }
 
 func currentContext(configDir string) string {
@@ -101,14 +136,7 @@ func loadContext(configDir, name string) (Endpoint, error) {
 	}
 	ep := Endpoint{Name: name, Host: d.Host, SkipTLSVerify: d.SkipTLSVerify}
 	dir := filepath.Join(configDir, "contexts", "tls", id, "docker")
-	pick := func(f string) string {
-		p := filepath.Join(dir, f)
-		if _, err := os.Stat(p); err != nil {
-			return ""
-		}
-		return p
-	}
-	t := TLSFiles{CA: pick("ca.pem"), Cert: pick("cert.pem"), Key: pick("key.pem")}
+	t := TLSFiles{CA: existing(dir, "ca.pem"), Cert: existing(dir, "cert.pem"), Key: existing(dir, "key.pem")}
 	if t != (TLSFiles{}) {
 		ep.TLS = &t
 	}

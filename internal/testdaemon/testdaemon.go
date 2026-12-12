@@ -16,7 +16,21 @@ var versionPrefix = regexp.MustCompile(`^/v[0-9.]+`)
 // replacing the scheme.
 func New(t *testing.T, api string, routes map[string]string) string {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(handler(api, routes))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// NewTLS is New over HTTPS, with a certificate no client trusts.
+func NewTLS(t *testing.T, api string, routes map[string]string) string {
+	t.Helper()
+	srv := httptest.NewTLSServer(handler(api, routes))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func handler(api string, routes map[string]string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Api-Version", api)
 		if r.URL.Path == "/_ping" {
 			w.Header().Set("Content-Type", "text/plain")
@@ -30,7 +44,5 @@ func New(t *testing.T, api string, routes map[string]string) string {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(srv.Close)
-	return srv.URL
+	})
 }
