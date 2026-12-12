@@ -3,6 +3,7 @@ package usage
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/moby/moby/api/types/build"
@@ -75,9 +76,8 @@ func FromDiskUsage(du client.DiskUsageResult, at time.Time) Snapshot {
 // carry no container size, volume size or build cache.
 func FromLists(images []image.Summary, containers []container.Summary, volumes []volume.Volume, at time.Time) Snapshot {
 	s := collect(images, containers, volumes, func(container.Summary) int64 { return -1 })
-	for i := range s.Images {
-		s.Images[i].Unique = -1 // shared size is not in the list endpoint
-		s.Totals.Images += max(s.Images[i].Size, 0)
+	for _, o := range s.Images {
+		s.Totals.Images += max(o.Size, 0)
 	}
 	for _, o := range s.Volumes {
 		s.Totals.Volumes += max(o.Size, 0)
@@ -129,8 +129,8 @@ func imageObject(i image.Summary) Object {
 	if len(tags) > 0 {
 		o.Name = tags[0]
 	}
-	if i.Size >= 0 {
-		o.Unique = i.Size - max(i.SharedSize, 0)
+	if i.Size >= 0 && i.SharedSize >= 0 {
+		o.Unique = i.Size - i.SharedSize
 	}
 	return o
 }
@@ -143,7 +143,7 @@ func containerObject(c container.Summary, size int64) Object {
 		InUse: slices.Contains([]container.ContainerState{container.StateRunning, container.StatePaused, container.StateRestarting}, c.State),
 	}
 	if len(c.Names) > 0 {
-		o.Name = c.Names[0][1:] // Docker always prefixes names with "/"
+		o.Name = strings.TrimPrefix(c.Names[0], "/")
 	}
 	for _, m := range c.Mounts {
 		if m.Type == "volume" && m.Name != "" {
