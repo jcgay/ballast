@@ -104,6 +104,9 @@ func recheck(ctx context.Context, d Docker, prot usage.Protection) (usage.Snapsh
 }
 
 func runOne(ctx context.Context, d Docker, fresh usage.Snapshot, p usage.Plan, o usage.Object) Result {
+	if o.Kind == usage.KindVolume && p.Cleanup != usage.DeleteOne {
+		return Result{o, Skipped, "volumes are only deleted one at a time"}
+	}
 	cur, ok := find(fresh, o)
 	if !ok {
 		return Result{o, AlreadyGone, ""}
@@ -111,15 +114,15 @@ func runOne(ctx context.Context, d Docker, fresh usage.Snapshot, p usage.Plan, o
 	if reason := refuse(cur, p); reason != "" {
 		return Result{o, Skipped, reason}
 	}
-	if o.Kind == usage.KindImage && (o.Dangling != cur.Dangling || !isSubset(cur.Tags, o.Tags)) {
+	if o.Kind == usage.KindImage && (o.Dangling != cur.Dangling || !sameTags(cur.Tags, o.Tags)) {
 		return Result{o, Skipped, "tags changed"}
 	}
 	outcome, reason := remove(ctx, d, o)
 	return Result{o, outcome, reason}
 }
 
-func isSubset(sub, set []string) bool {
-	return !slices.ContainsFunc(sub, func(t string) bool { return !slices.Contains(set, t) })
+func sameTags(a, b []string) bool {
+	return len(a) == len(b) && !slices.ContainsFunc(a, func(t string) bool { return !slices.Contains(b, t) })
 }
 
 func find(s usage.Snapshot, o usage.Object) (usage.Object, bool) {
@@ -170,8 +173,7 @@ func remove(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
 func removeImage(ctx context.Context, d Docker, o usage.Object) (Outcome, string) {
 	refs := o.Tags
 	if o.Dangling {
-		id := strings.TrimPrefix(o.ID, "sha256:")
-		refs = []string{id[:min(12, len(id))]}
+		refs = []string{o.ID} // the full ID: a short prefix could match another image
 	}
 	var untagged []string
 	gone := 0

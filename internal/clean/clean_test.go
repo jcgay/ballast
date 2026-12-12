@@ -139,7 +139,7 @@ func TestRunSkipsNewlyInUse(t *testing.T) {
 	f.volumes = []volume.Volume{{Name: "data"}}
 	vol := usage.FromLists(nil, nil, f.volumes, time.Now()).Volumes
 	f.containers[0].Mounts = []container.MountPoint{{Type: "volume", Name: "data"}}
-	r := Run(t.Context(), f, planOf(usage.CleanUnused, append(objs, vol...)...), usage.Protection{}, nil)
+	r := Run(t.Context(), f, planOf(usage.DeleteOne, append(objs, vol...)...), usage.Protection{}, nil)
 	for _, res := range r.Results {
 		if res.Outcome != Skipped || res.Reason != "in use by web" {
 			t.Errorf("%+v", res)
@@ -174,7 +174,7 @@ func TestRunNeverForces(t *testing.T) {
 			t.Fatalf("%+v", res)
 		}
 	}
-	if want := []string{"app1:1", "abcdef012345", "c1", "v1"}; !slices.Equal(f.removed, want) {
+	if want := []string{"app1:1", f.images[1].ID, "c1", "v1"}; !slices.Equal(f.removed, want) {
 		t.Errorf("removed = %v", f.removed)
 	}
 	for _, o := range f.imgOpts {
@@ -273,7 +273,7 @@ func TestRunSkipsImageWhoseTagsChanged(t *testing.T) {
 	f := &fake{images: []image.Summary{img(1, nil), {ID: "sha256:abcdef012345" + fmt.Sprintf("%052d", 9), Size: 10}}}
 	objs := snapshotImages(f)
 	f.images[0].RepoTags = append(f.images[0].RepoTags, "app:keep")
-	f.images[1].RepoTags = []string{"app:keep"} // dangling since tagged
+	f.images[1].RepoTags = []string{"other:keep"} // dangling since tagged
 	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
 	for _, res := range r.Results {
 		if res.Outcome != Skipped || res.Reason != "tags changed" {
@@ -322,5 +322,26 @@ func TestRunSkipsProtectedByNameThroughClosure(t *testing.T) {
 	}
 	if len(f.removed) != 0 {
 		t.Errorf("removed %v", f.removed)
+	}
+}
+
+func TestRunSkipsImageWhosePlannedTagMoved(t *testing.T) {
+	i := img(1, nil)
+	i.RepoTags = []string{"app:1", "app:latest"}
+	f := &fake{images: []image.Summary{i}}
+	objs := snapshotImages(f)
+	f.images[0].RepoTags = []string{"app:1"} // app:latest now points elsewhere
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != Skipped || r.Results[0].Reason != "tags changed" || len(f.removed) != 0 {
+		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
+	}
+}
+
+func TestRunRefusesVolumeOutsideDeleteOne(t *testing.T) {
+	f := &fake{volumes: []volume.Volume{{Name: "v1"}}}
+	objs := usage.FromLists(nil, nil, f.volumes, time.Now()).Volumes
+	r := Run(t.Context(), f, planOf(usage.CleanUnused, objs...), usage.Protection{}, nil)
+	if r.Results[0].Outcome != Skipped || r.Results[0].Reason != "volumes are only deleted one at a time" || len(f.removed) != 0 {
+		t.Fatalf("%+v removed %v", r.Results[0], f.removed)
 	}
 }
