@@ -49,6 +49,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	fmt.Fprintf(stderr, "connecting to %s…\n", ep.Host) // the ping can wait 10 s; the TUI's alt screen hides this line
 	cli, srv, err := dockerhost.Connect(ctx, ep)
 	if err != nil {
 		fmt.Fprintf(stderr, "ballast: %v\n", err)
