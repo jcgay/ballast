@@ -25,7 +25,15 @@ func (m *model) planTitle() string {
 		return "Remove " + plural(n, "stopped container") + " older than " + age
 	}
 	o := p.Objects[0]
-	return "Delete " + kindNames[o.Kind] + " " + o.Name
+	return "Delete " + kindNames[o.Kind] + " " + objectName(o)
+}
+
+// objectName tells two dangling images apart by their short ID.
+func objectName(o usage.Object) string {
+	if o.Dangling {
+		return o.Name + " " + shortID(o.ID)
+	}
+	return o.Name
 }
 
 // confirmLines: title, objects, estimate, the docker commands (split with
@@ -42,7 +50,7 @@ func (m *model) confirmLines() []string {
 		if o.Kind == usage.KindImage {
 			size = o.Unique
 		}
-		l := fmt.Sprintf("  %*s  %s", sizeCol, usage.Bytes(size), o.Name)
+		l := fmt.Sprintf("  %*s  %s", sizeCol, usage.Bytes(size), objectName(o))
 		if o.InUse {
 			l += faintStyle.Render(" in use, Docker will refuse")
 		}
@@ -121,7 +129,7 @@ func (m *model) reportLines() []string {
 	r := m.report
 	var res []string
 	for _, x := range r.Results {
-		name := x.Object.Name
+		name := objectName(x.Object)
 		if name == "" {
 			name = "build cache prune"
 		}

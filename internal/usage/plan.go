@@ -62,8 +62,11 @@ func Plans(s Snapshot, age time.Duration, now time.Time) []Plan {
 		p.Estimate, p.Approximate = estimate(p.Objects, p.Cleanup == CleanBuildCache)
 		switch {
 		case p.Cleanup == CleanBuildCache:
-		case p.Cleanup == CleanDangling && len(p.Objects) > 0:
-			p.Commands = []string{fmt.Sprintf("docker image prune --force --filter until=%dh", int(age.Hours()))}
+		case p.Cleanup == CleanDangling:
+			// one rmi per image, by ID: what ballast runs, and no prune that could take others
+			for _, o := range p.Objects {
+				p.Commands = append(p.Commands, removeCommands([]Object{o})...)
+			}
 		default:
 			p.Commands = removeCommands(p.Objects)
 		}

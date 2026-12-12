@@ -363,6 +363,30 @@ func TestRescanStartsOneTickChain(t *testing.T) {
 	}
 }
 
+// Two dangling images are both "<none>": the short ID tells them apart, and
+// the command shown is the one ballast runs.
+func TestDanglingConfirmAndReportShowShortID(t *testing.T) {
+	s := snapshot(usage.Protection{})
+	s.Images = append(s.Images, usage.Object{Kind: usage.KindImage, ID: "sha256:c2c2c2c2c2c2c2c2", Name: "<none>", Dangling: true,
+		Size: 100 * mb, Unique: 100 * mb, Created: now.Add(-4 * 24 * time.Hour), LogSize: -1})
+	m := newTestModel(t, 80, 24, s)
+	keys(m, "c", "down", "enter")
+	got := screen(m)
+	for _, want := range []string{"<none> c1c1c1c1c1c1", "<none> c2c2c2c2c2c2", "docker rmi c1c1c1c1c1c1\n", "docker rmi c2c2c2c2c2c2\n"} {
+		if !strings.Contains(got+"\n", want) {
+			t.Errorf("confirmation lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "prune") {
+		t.Errorf("confirmation shows a command ballast does not run:\n%s", got)
+	}
+	keys(m, "y")
+	send(m, cleanDoneMsg(clean.Report{Results: []clean.Result{{Object: m.plan.Objects[0], Outcome: clean.Removed}}}))
+	if got := screen(m); !strings.Contains(got, "removed       <none> c1c1c1c1c1c1") {
+		t.Errorf("report lacks the short ID:\n%s", got)
+	}
+}
+
 func TestRescanDuringScanSaysSo(t *testing.T) {
 	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
 	keys(m, "r")
