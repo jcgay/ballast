@@ -1,9 +1,11 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/jcgay/ballast/internal/usage"
 )
@@ -212,6 +214,13 @@ func (m *model) hints() string {
 		default:
 			h = []string{"esc back", "tab details", "d delete", "s sort", "a age", "c clean", "r rescan", "? help"}
 		}
+	}
+	// Too narrow: drop the least useful hints first, so that "? help" stays.
+	for _, drop := range []string{"s sort", "g group", "a age", "! problems", "tab details", "c clean"} {
+		if lipgloss.Width(strings.Join(h, " · ")) <= m.width {
+			break
+		}
+		h = slices.DeleteFunc(h, func(x string) bool { return x == drop })
 	}
 	return faintStyle.Render(strings.Join(h, " · "))
 }

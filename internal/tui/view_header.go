@@ -82,9 +82,9 @@ func (m *model) reclaimLine() string {
 		parts = append(parts, planNames[i]+" "+boldStyle.Render(usage.Bytes(p.Estimate)))
 	}
 	figures := strings.Join(parts, " · ")
-	// "≈" marks the figures as estimates; the label goes first when width is short
+	// "≈" marks the figures as estimates; the label goes first when width is short, never the age
 	line := ""
-	for _, prefix := range []string{"reclaimable past " + age + "  ≈ ", "past " + age + " ≈ ", "≈ "} {
+	for _, prefix := range []string{"reclaimable past " + age + "  ≈ ", "past " + age + " ≈ "} {
 		if line = prefix + figures; lipgloss.Width(line) <= m.width {
 			break
 		}

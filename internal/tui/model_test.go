@@ -534,3 +534,19 @@ func TestReportDropsRemovedObjectsFromList(t *testing.T) {
 		t.Error("the removed image is still on screen")
 	}
 }
+
+func TestNarrowHomeKeepsHelpAndAge(t *testing.T) {
+	m := newTestModel(t, 60, 20, snapshot(usage.Protection{}))
+	lines := strings.Split(screen(m), "\n")
+	if got := lines[len(lines)-1]; !strings.HasSuffix(got, "? help") {
+		t.Errorf("hint line does not end with %q: %q", "? help", got)
+	}
+	if got := lines[2]; !strings.Contains(got, "past 24h") {
+		t.Errorf("reclaimable line lost the age: %q", got)
+	}
+	keys(m, "enter")
+	lines = strings.Split(screen(m), "\n")
+	if got := lines[len(lines)-1]; !strings.HasSuffix(got, "? help") {
+		t.Errorf("grouped hint line does not end with %q: %q", "? help", got)
+	}
+}
