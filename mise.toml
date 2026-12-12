@@ -21,3 +21,7 @@ run = "gofmt -w ."
 description = "Run test, vet and check formatting"
 depends = ["test", "vet"]
 run = "test -z \"$(gofmt -l .)\" || { echo 'unformatted files:'; gofmt -l .; exit 1; }"
+
+[tasks.fake]
+description = "Serve the demo Docker daemon (args go to fakedocker, e.g. -addr 127.0.0.1:2400)"
+run = "go run ./internal/cmd/fakedocker"
