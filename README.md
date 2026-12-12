@@ -8,6 +8,8 @@ reclaimed, lets you browse where the space goes (by kind or by compose project),
 and cleans images, containers and build cache in a few keystrokes. It works
 against a local or remote daemon, down to Docker 18.09 (API 1.39).
 
+![ballast browsing a Docker daemon, then removing its stopped containers](docs/demo.gif)
+
 ## Install
 
 ```sh
