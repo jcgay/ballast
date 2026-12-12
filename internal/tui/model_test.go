@@ -385,7 +385,7 @@ func TestWideDetailsBesideList(t *testing.T) {
 	keys(m, "enter", "tab")
 	got := screen(m)
 	assertFits(t, got, 130, 24)
-	if !strings.Contains(got, "shop/web:1.4.0") || !strings.Contains(got, "unique 1.2 GB") {
+	if !strings.Contains(got, "shop/web:1.4.0") || !strings.Contains(got, "unique     1.2 GB") {
 		t.Errorf("details not beside the list:\n%s", got)
 	}
 }
@@ -564,5 +564,19 @@ func TestTabOnHomeDoesNothing(t *testing.T) {
 	}
 	if m.details {
 		t.Fatal("details flag set after tab on home then enter")
+	}
+}
+
+func TestWideDetailsKeepSharedSize(t *testing.T) {
+	m := newTestModel(t, 120, 40, snapshot(usage.Protection{}))
+	keys(m, "enter", "tab")
+	o := m.selected().Object
+	if o.Shared == 0 {
+		t.Fatal("fixture image has no shared size")
+	}
+	got := screen(m)
+	assertFits(t, got, 120, 40)
+	if want := "shared     " + usage.Bytes(o.Shared); !strings.Contains(got, want) {
+		t.Errorf("want %q in:\n%s", want, got)
 	}
 }
