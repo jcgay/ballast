@@ -90,7 +90,11 @@ func (m *model) listKey(s string) tea.Cmd {
 	case "?":
 		m.screen = scrHelp
 	case "r":
-		return m.rescan()
+		cmd := m.rescan()
+		if cmd == nil {
+			m.msg = "scan already running" // Docker forbids two /system/df at once
+		}
+		return cmd
 	}
 	return nil
 }
