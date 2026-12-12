@@ -1,0 +1,24 @@
+Remove 61 unused images older than 24h
+
+    10.0 MB  tools/job:53
+    10.0 MB  tools/job:54
+    10.0 MB  tools/job:55
+    10.0 MB  tools/job:56
+
+frees about 4.4 GB
+
+  docker rmi shop/web:1.4.0 shop/web:1.3.0 shop/web:1.2.0 shop/web:1.1.0 \
+    tools/job:0 tools/job:1 tools/job:2 tools/job:3 tools/job:4 tools/job:5 \
+    tools/job:6 tools/job:7 tools/job:8 tools/job:9 tools/job:10 tools/job:11 \
+    tools/job:12 tools/job:13 tools/job:14 tools/job:15 tools/job:16 \
+    tools/job:17 tools/job:18 tools/job:19 tools/job:20 tools/job:21 \
+    tools/job:22 tools/job:23 tools/job:24 tools/job:25 tools/job:26 \
+    tools/job:27 tools/job:28 tools/job:29 tools/job:30 tools/job:31 \
+    tools/job:32 tools/job:33 tools/job:34 tools/job:35 tools/job:36 \
+    tools/job:37 tools/job:38 tools/job:39 tools/job:40 tools/job:41 \
+    tools/job:42 tools/job:43 tools/job:44 tools/job:45 tools/job:46 \
+    tools/job:47 tools/job:48 tools/job:49 tools/job:50 tools/job:51 \
+    tools/job:52 tools/job:53 tools/job:54 tools/job:55 tools/job:56
+lines 58–76 of 76 · ↑↓ pgup pgdn scroll
+
+y run · esc cancel

@@ -1,0 +1,11 @@
+build-host  tcp://build-host.example:2376 · Docker 20.10.24 · scanning… 42s
+free space: unknown (run on the host to see it)
+reclaimable past 24h  waiting for disk usage…
+⚠ 5 problems  5 old image versions  ! list
+── by type · sorted by size ────────────────────────────────────────────────────
+▸ Images       10.6 GB    7   ████████████████████
+  Build cache        …    0   ░░░░░░░░░░░░░░░░░░░░
+  Containers         …    3   ░░░░░░░░░░░░░░░░░░░░
+  Volumes            …    2   ░░░░░░░░░░░░░░░░░░░░
+────────────────────────────────────────────────────────────────────────────────
+enter open · s sort · g group · a age · c clean · ! problems · r rescan · ? help

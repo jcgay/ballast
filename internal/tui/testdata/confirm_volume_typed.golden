@@ -1,0 +1,11 @@
+Delete volume scratch-cache
+
+     2.4 GB  scratch-cache
+
+frees about 2.4 GB
+
+  docker volume rm scratch-cache
+
+type the volume name to delete it: scratch-ca▏
+
+enter delete · esc cancel

@@ -126,7 +126,7 @@ func (s *state) apply(msg tea.Msg) tea.Cmd {
 		if m.err != nil {
 			s.lastErr = m.err
 		} else if s.snap.At.IsZero() || s.snap.Partial {
-			s.snap = m.snap
+			s.snap, s.lastErr = m.snap, nil
 		}
 	case dfDoneMsg:
 		s.loader.scanning = false

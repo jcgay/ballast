@@ -1,0 +1,11 @@
+build-host  tcp://build-host.example:2376 · Docker 20.10.24 · scanned 2 min ago
+free space: unknown (run on the host to see it)
+past 24h ≈ cache 900.0 MB · dangling 700.0 MB · unused 3.8 GB · stopped 300.0 MB
+⚠ 7 problems  1 unused volume · 1 large container layer · 5 old image versions …
+── by type · sorted by size ────────────────────────────────────────────────────
+▸ Images        6.9 GB    7   ████████████████████
+  Volumes       5.5 GB    2   ████████████████░░░░
+  Containers    1.6 GB    3   ████░░░░░░░░░░░░░░░░
+  Build cache   1.1 GB    2   ███░░░░░░░░░░░░░░░░░
+────────────────────────────────────────────────────────────────────────────────
+enter open · s sort · g group · a age · c clean · ! problems · r rescan · ? help

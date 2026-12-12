@@ -11,9 +11,11 @@ import (
 // Server describes the daemon ballast is connected to.
 type Server struct {
 	Name          string // ep.Name, or ep.Host when empty
+	Host          string // ep.Host
 	Version       string // e.g. "18.09.7"
 	APIVersion    string // the version the client uses
 	DockerRootDir string
+	ID            string // daemon ID, matches <DockerRootDir>/engine-id since Docker 23.0
 }
 
 // Connect dials the endpoint. The client refuses to negotiate below
@@ -57,7 +59,7 @@ func Connect(ctx context.Context, ep Endpoint) (*client.Client, Server, error) {
 	if name == "" {
 		name = ep.Host
 	}
-	return cli, Server{Name: name, Version: v.Version, APIVersion: cli.ClientVersion(), DockerRootDir: info.Info.DockerRootDir}, nil
+	return cli, Server{Name: name, Host: ep.Host, Version: v.Version, APIVersion: cli.ClientVersion(), DockerRootDir: info.Info.DockerRootDir, ID: info.Info.ID}, nil
 }
 
 func options(ep Endpoint) []client.Opt {

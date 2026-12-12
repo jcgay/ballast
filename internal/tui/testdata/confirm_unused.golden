@@ -1,0 +1,12 @@
+Remove 4 unused images older than 24h
+
+     1.1 GB  shop/web:1.4.0
+     1.0 GB  shop/web:1.3.0
+   900.0 MB  shop/web:1.2.0
+   800.0 MB  shop/web:1.1.0
+
+frees about 3.8 GB
+
+  docker rmi shop/web:1.4.0 shop/web:1.3.0 shop/web:1.2.0 shop/web:1.1.0
+
+y run · esc cancel
