@@ -53,23 +53,32 @@ func TestConnectUnreachable(t *testing.T) {
 	}
 }
 
-// docker -H applies DOCKER_CERT_PATH and DOCKER_TLS_VERIFY, so --host must too.
-func TestConnectHostFlagUsesTLSEnv(t *testing.T) {
-	t.Setenv("DOCKER_CERT_PATH", t.TempDir()) // no ca.pem, cert.pem or key.pem inside
+func TestConnectSkipTLSVerify(t *testing.T) {
+	url := testdaemon.NewTLS(t, "1.47", map[string]string{
+		"/version": `{"Version":"27.3.1","ApiVersion":"1.47"}`,
+		"/info":    `{}`,
+	})
+	host := "tcp://" + strings.TrimPrefix(url, "https://")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _, err := Connect(ctx, Endpoint{Host: "tcp://127.0.0.1:1"})
-	if err == nil || !strings.Contains(err.Error(), "configure TLS") {
-		t.Errorf("err = %v, want a TLS configuration error", err)
+
+	cli, _, err := Connect(ctx, Endpoint{Name: "insecure", Host: host, SkipTLSVerify: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli.Close()
+
+	_, _, err = Connect(ctx, Endpoint{Name: "verified", Host: host, TLS: &TLSFiles{}})
+	if err == nil || !strings.Contains(err.Error(), "certificate") {
+		t.Errorf("err = %v, want a certificate error", err)
 	}
 }
 
-func TestConnectContextIgnoresTLSEnv(t *testing.T) {
-	t.Setenv("DOCKER_CERT_PATH", t.TempDir())
+func TestConnectMissingTLSFile(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_, _, err := Connect(ctx, Endpoint{Name: "plain", Host: "tcp://127.0.0.1:1"})
-	if err == nil || strings.Contains(err.Error(), "configure TLS") {
-		t.Errorf("err = %v, want an unreachable error", err)
+	_, _, err := Connect(ctx, Endpoint{Host: "tcp://127.0.0.1:1", TLS: &TLSFiles{CA: "/nonexistent/ca.pem"}})
+	if err == nil || !strings.Contains(err.Error(), "configure TLS") {
+		t.Errorf("err = %v, want a TLS configuration error", err)
 	}
 }

@@ -2,7 +2,11 @@ package dockerhost
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
+	"net/http"
+
+	"github.com/docker/go-connections/tlsconfig"
 
 	"github.com/moby/moby/client"
 	"github.com/moby/moby/client/pkg/versions"
@@ -21,13 +25,15 @@ type Server struct {
 // Connect dials the endpoint. The client refuses to negotiate below
 // client.MinAPIVersion, so daemons older than that are pinned to their own
 // API version after an un-negotiated ping.
-//
-// ep.SkipTLSVerify is not honoured: the client has no option for it.
 func Connect(ctx context.Context, ep Endpoint) (*client.Client, Server, error) {
 	unreachable := func(err error) (*client.Client, Server, error) {
 		return nil, Server{}, fmt.Errorf("cannot reach Docker at %s: %w", ep.Host, err)
 	}
-	cli, err := client.New(options(ep)...)
+	opts, err := options(ep)
+	if err != nil {
+		return nil, Server{}, err
+	}
+	cli, err := client.New(opts...)
 	if err != nil {
 		return nil, Server{}, err
 	}
@@ -38,7 +44,7 @@ func Connect(ctx context.Context, ep Endpoint) (*client.Client, Server, error) {
 	}
 	if versions.LessThan(ping.APIVersion, client.MinAPIVersion) {
 		cli.Close()
-		if cli, err = client.New(append(options(ep), client.WithAPIVersion(ping.APIVersion))...); err != nil {
+		if cli, err = client.New(append(opts, client.WithAPIVersion(ping.APIVersion))...); err != nil {
 			return nil, Server{}, err
 		}
 	} else if _, err = cli.Ping(ctx, client.PingOptions{NegotiateAPIVersion: true}); err != nil {
@@ -62,18 +68,27 @@ func Connect(ctx context.Context, ep Endpoint) (*client.Client, Server, error) {
 	return cli, Server{Name: name, Host: ep.Host, Version: v.Version, APIVersion: cli.ClientVersion(), DockerRootDir: info.Info.DockerRootDir, ID: info.Info.ID}, nil
 }
 
-func options(ep Endpoint) []client.Opt {
-	if ep.FromEnv {
-		return []client.Opt{client.FromEnv}
+func options(ep Endpoint) ([]client.Opt, error) {
+	if ep.TLS == nil && !ep.SkipTLSVerify {
+		return []client.Opt{client.WithHost(ep.Host)}, nil
 	}
+	// Our own transport: client.WithTLSClientConfig cannot skip verification.
+	var t TLSFiles
 	if ep.TLS != nil {
-		return []client.Opt{client.WithHost(ep.Host), client.WithTLSClientConfig(ep.TLS.CA, ep.TLS.Cert, ep.TLS.Key)}
+		t = *ep.TLS
 	}
-	if ep.Name == "" {
-		// --host or the default socket: like `docker -H`, take DOCKER_CERT_PATH and
-		// DOCKER_TLS_VERIFY. Not DOCKER_API_VERSION, which would defeat the pin in Connect.
-		// It replaces the transport, so it comes before WithHost.
-		return []client.Opt{client.WithTLSClientConfigFromEnv(), client.WithHost(ep.Host)}
+	cfg, err := tlsconfig.Client(tlsconfig.Options{
+		CAFile:             t.CA,
+		CertFile:           t.Cert,
+		KeyFile:            t.Key,
+		InsecureSkipVerify: ep.SkipTLSVerify,
+		ExclusiveRootPools: true,
+		MinVersion:         tls.VersionTLS12,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configure TLS: %w", err)
 	}
-	return []client.Opt{client.WithHost(ep.Host)}
+	hc := &http.Client{Transport: &http.Transport{TLSClientConfig: cfg}, CheckRedirect: client.CheckRedirect}
+	// WithHost configures the transport, so it comes after WithHTTPClient.
+	return []client.Opt{client.WithHTTPClient(hc), client.WithHost(ep.Host)}, nil
 }
