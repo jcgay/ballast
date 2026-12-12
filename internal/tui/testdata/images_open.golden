@@ -1,0 +1,14 @@
+build-host  tcp://build-host.example:2376 · Docker 20.10.24 · scanned 2 min ago
+free space: unknown (run on the host to see it)
+past 24h ≈ cache 900.0 MB · dangling 700.0 MB · unused 3.8 GB · stopped 300.0 MB
+⚠ 7 problems  1 unused volume · 1 large container layer · 5 old image versions …
+── Images · sorted by size ─────────────────────────────────────────────────────
+▸ ⚠ shop/web:1.5.0 in use            2.1 GB  ████████████████████
+  ⚠ shop/web:1.4.0                   2.0 GB  ███████████████████░
+  ⚠ shop/web:1.3.0                   1.9 GB  ██████████████████░░
+  ⚠ shop/web:1.2.0                   1.8 GB  █████████████████░░░
+  ⚠ shop/web:1.1.0                   1.7 GB  ████████████████░░░░
+  <none>                           700.0 MB  ███████░░░░░░░░░░░░░
+  base/store:16 [protected] in use 400.0 MB  ████░░░░░░░░░░░░░░░░
+────────────────────────────────────────────────────────────────────────────────
+esc back · tab details · d delete · s sort · a age · c clean · r rescan · ? help

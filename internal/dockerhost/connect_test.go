@@ -13,7 +13,7 @@ func connectTo(t *testing.T, api, version string) (Server, error) {
 	t.Helper()
 	url := testdaemon.New(t, api, map[string]string{
 		"/version": `{"Version":"` + version + `","ApiVersion":"` + api + `"}`,
-		"/info":    `{"DockerRootDir":"/var/lib/docker"}`,
+		"/info":    `{"ID":"ABCD:1234","DockerRootDir":"/var/lib/docker"}`,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -29,7 +29,7 @@ func TestConnectPinsOldAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.APIVersion != "1.39" || s.Version != "18.09.7" || s.DockerRootDir != "/var/lib/docker" {
+	if s.APIVersion != "1.39" || s.Version != "18.09.7" || s.DockerRootDir != "/var/lib/docker" || s.ID != "ABCD:1234" {
 		t.Errorf("server = %+v", s)
 	}
 }
