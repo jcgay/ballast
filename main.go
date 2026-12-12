@@ -57,9 +57,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	defer cli.Close()
 	dataRoot := hostdisk.DataRoot(*dataRootFlag, srv.DockerRootDir, srv.ID, strings.HasPrefix(ep.Host, "unix://"))
-	if _, err := tea.NewProgram(tui.New(cli, srv, usage.ParseProtect(*protect), dataRoot)).Run(); err != nil {
+	if _, err := tea.NewProgram(tui.New(cli, srv, usage.ParseProtect(*protect), dataRoot), tea.WithEnvironment(environ(os.Environ()))).Run(); err != nil {
 		fmt.Fprintf(stderr, "ballast: %v\n", err)
 		return 1
 	}
 	return 0
+}
+
+// environ turns any non-empty NO_COLOR into NO_COLOR=1, as no-color.org asks:
+// colorprofile parses it with strconv.ParseBool, so NO_COLOR=yes kept colours.
+func environ(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "NO_COLOR="); ok && v != "" {
+			kv = "NO_COLOR=1"
+		}
+		out = append(out, kv)
+	}
+	return out
 }
