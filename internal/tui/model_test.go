@@ -414,6 +414,20 @@ func TestDetailsSayWhyAnObjectIsProtected(t *testing.T) {
 	}
 }
 
+// A running container has no user: the line is left out instead of
+// printing "in use" as if it were a name.
+func TestDetailsOmitUsedByWithoutUsers(t *testing.T) {
+	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
+	keys(m, "down", "down", "enter", "tab") // containers, web-1
+	got := screen(m)
+	if !strings.Contains(got, "web-1") || !strings.Contains(got, "state      running") {
+		t.Fatalf("not on the running container:\n%s", got)
+	}
+	if strings.Contains(got, "used by") {
+		t.Errorf("used by line without a user:\n%s", got)
+	}
+}
+
 func TestRescanDuringScanSaysSo(t *testing.T) {
 	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
 	keys(m, "r")
