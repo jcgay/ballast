@@ -1,0 +1,22 @@
+{
+  "LayersSize": 450000000,
+  "Images": [
+    {"Id":"sha256:aaa1","ParentId":"","RepoTags":["shop/web:1.0"],"RepoDigests":[],"Created":1700000000,"Size":200000000,"SharedSize":50000000,"VirtualSize":200000000,"Labels":{},"Containers":1},
+    {"Id":"sha256:bbb2","ParentId":"","RepoTags":["<none>:<none>"],"RepoDigests":[],"Created":1700000100,"Size":100000000,"SharedSize":0,"VirtualSize":100000000,"Labels":null,"Containers":0},
+    {"Id":"sha256:ccc3","ParentId":"","RepoTags":["example/app:1.0"],"RepoDigests":[],"Created":1700000200,"Size":150000000,"SharedSize":50000000,"VirtualSize":150000000,"Labels":{},"Containers":0},
+    {"Id":"sha256:ddd4","ParentId":"","RepoTags":["example/app:2.0"],"RepoDigests":[],"Created":1700000300,"Size":160000000,"SharedSize":-1,"VirtualSize":160000000,"Labels":{},"Containers":0}
+  ],
+  "Containers": [
+    {"Id":"c1","Names":["/shop-web-1"],"Image":"shop/web:1.0","ImageID":"sha256:aaa1","Command":"run","Created":1700000400,"Ports":[],"SizeRw":1000,"SizeRootFs":200001000,"Labels":{"com.docker.compose.project":"shop"},"State":"running","Status":"Up 2 hours","Mounts":[{"Type":"volume","Name":"shop_db","Source":"/var/lib/docker/volumes/shop_db/_data","Destination":"/data","Driver":"local","Mode":"z","RW":true,"Propagation":""}]},
+    {"Id":"c2","Names":["/old-job"],"Image":"example/app:1.0","ImageID":"sha256:ccc3","Command":"run","Created":1699700000,"Ports":[],"SizeRw":5000,"SizeRootFs":150005000,"Labels":{},"State":"exited","Status":"Exited (0) 3 days ago","Mounts":[]}
+  ],
+  "Volumes": [
+    {"Name":"shop_db","Driver":"local","Mountpoint":"/var/lib/docker/volumes/shop_db/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{"com.docker.compose.project":"shop"},"Scope":"local","UsageData":{"RefCount":1,"Size":30000000}},
+    {"Name":"orphan","Driver":"local","Mountpoint":"/var/lib/docker/volumes/orphan/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{},"Scope":"local","UsageData":{"RefCount":0,"Size":4000}},
+    {"Name":"unsized","Driver":"local","Mountpoint":"/var/lib/docker/volumes/unsized/_data","CreatedAt":"2023-11-14T10:00:00Z","Labels":{},"Scope":"local","UsageData":{"RefCount":0,"Size":-1}}
+  ],
+  "BuildCache": [
+    {"ID":"bc1","Parent":"","Type":"regular","Description":"[build 1/3] RUN make","InUse":true,"Shared":false,"Size":7000000,"CreatedAt":"2023-11-14T10:00:00Z","LastUsedAt":"2023-11-15T10:00:00Z","UsageCount":3},
+    {"ID":"bc2","Parent":"","Type":"regular","Description":"[build 2/3] COPY . .","InUse":false,"Shared":false,"Size":3000000,"CreatedAt":"2023-11-10T10:00:00Z","LastUsedAt":null,"UsageCount":1}
+  ]
+}

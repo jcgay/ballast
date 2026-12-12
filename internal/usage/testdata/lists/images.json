@@ -1,0 +1,6 @@
+[
+  {"Id":"sha256:aaa1","ParentId":"","RepoTags":["shop/web:1.0"],"RepoDigests":[],"Created":1700000000,"Size":200000000,"SharedSize":-1,"VirtualSize":200000000,"Labels":{},"Containers":-1},
+  {"Id":"sha256:bbb2","ParentId":"","RepoTags":["<none>:<none>"],"RepoDigests":[],"Created":1700000100,"Size":100000000,"SharedSize":-1,"VirtualSize":100000000,"Labels":null,"Containers":-1},
+  {"Id":"sha256:ccc3","ParentId":"","RepoTags":["example/app:1.0"],"RepoDigests":[],"Created":1700000200,"Size":150000000,"SharedSize":-1,"VirtualSize":150000000,"Labels":{},"Containers":-1},
+  {"Id":"sha256:ddd4","ParentId":"","RepoTags":["example/app:2.0"],"RepoDigests":[],"Created":1700000300,"Size":160000000,"SharedSize":-1,"VirtualSize":160000000,"Labels":{},"Containers":-1}
+]
