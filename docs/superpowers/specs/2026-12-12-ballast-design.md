@@ -231,7 +231,7 @@ the summary band with a way to list them:
 ### UI
 
 ```
-dockersw (tcp://dockersw.example:4243) · Docker 20.10 · scanned 2 min ago
+build-host (tcp://build-host.example:2376) · Docker 20.10 · scanned 2 min ago
 Disk 412/500 GB (82 %) · free 88 GB
 Reclaimable (> 24h): cache 6.0 GB · dangling 4.7 · unused 12.3 · stopped 0.8   [c] clean
 Problems: 3 unused volumes · 1 large container layer                          [!] list
