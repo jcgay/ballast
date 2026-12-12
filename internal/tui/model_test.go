@@ -363,6 +363,19 @@ func TestRescanStartsOneTickChain(t *testing.T) {
 	}
 }
 
+func TestRescanDuringScanSaysSo(t *testing.T) {
+	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
+	keys(m, "r")
+	keys(m, "r")
+	if !strings.Contains(screen(m), "scan already running") {
+		t.Errorf("no feedback for r during a scan:\n%s", screen(m))
+	}
+	keys(m, "down")
+	if strings.Contains(screen(m), "scan already running") {
+		t.Error("the message must go with the next key")
+	}
+}
+
 func TestListsSuccessClearsError(t *testing.T) {
 	m := New(nil, srv, usage.Protection{}, "").(*model)
 	m.lastErr = errors.New("connection refused")
