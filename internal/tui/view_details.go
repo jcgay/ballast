@@ -57,7 +57,7 @@ func (m *model) detailLines(n *Node, w int) []string {
 		lines = append(lines, kv(w, "project", o.Project))
 	}
 	if o.Protected {
-		lines = append(lines, kv(w, "protection", blueStyle.Render("[protected]")))
+		lines = append(lines, kv(w, "protection", blueStyle.Render(o.ProtectReason)))
 	}
 	for _, p := range o.Problems {
 		lines = append(lines, kv(w, "problem", yellowStyle.Render("⚠ "+p.Detail)))
