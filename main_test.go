@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,5 +46,16 @@ func TestRunSaysWhatItConnectsTo(t *testing.T) {
 	}
 	if out.Len() != 0 {
 		t.Errorf("stdout = %q", out.String())
+	}
+}
+
+func TestEnvironNoColor(t *testing.T) {
+	got := environ([]string{"TERM=xterm", "NO_COLOR=yes"})
+	if !slices.Equal(got, []string{"TERM=xterm", "NO_COLOR=1"}) {
+		t.Errorf("got %q", got)
+	}
+	got = environ([]string{"NO_COLOR="})
+	if !slices.Equal(got, []string{"NO_COLOR="}) {
+		t.Errorf("empty NO_COLOR: got %q", got)
 	}
 }
