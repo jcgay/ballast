@@ -44,12 +44,9 @@ type Object struct {
 	Volumes   []string  // containers: mounted volume names
 	Dangling  bool      // images without tags
 	Protected bool
-	Problems  []Problem // Task 7
-	LogSize   int64     // containers, host mode only; -1 unknown
+	Problems  []Problem
+	LogSize   int64 // containers, host mode only; -1 unknown
 }
-
-// Problem is filled by a later task.
-type Problem struct{}
 
 // Totals are the sizes Docker reports per kind; Images counts shared layers once.
 type Totals struct{ Images, Containers, Volumes, BuildCache int64 }
