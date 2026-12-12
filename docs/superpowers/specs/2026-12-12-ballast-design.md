@@ -166,8 +166,8 @@ ballast never starts a container on the host on its own.
   protects it from every cleanup and every deletion in ballast. On a container,
   it also protects the image the container uses and the volumes it mounts.
 - `--protect name1,name2` protects by compose project name (label
-  `com.docker.compose.project`), or by a substring of a container name or an
-  image tag. Nothing is protected by default.
+  `com.docker.compose.project`), or by a substring of a container name, an
+  image tag or a volume name. Nothing is protected by default.
 - Both forms protect the same closure (author's call, on the safe side): a
   protected container also protects the image it uses and the volumes it
   mounts, whether it is protected by label, by project name or by name
@@ -184,7 +184,7 @@ Shown in the summary band with their estimate for the current minimum age
 | Cleanup | Removes | Estimate |
 |---|---|---|
 | Build cache | build cache records not in use, last used before the age | sum of their sizes |
-| Dangling images | untagged images used by no container | sum of unique sizes |
+| Dangling images | untagged images used by no container, created before the age | sum of unique sizes |
 | Unused images | tagged images used by no container, created before the age | sum of unique sizes |
 | Stopped containers | containers `exited`, `created` or `dead`, created before the age | sum of writable layers |
 
