@@ -25,16 +25,24 @@ archives:
     name_template: >-
       {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
 
-# `brews` is deprecated in favor of `homebrew_casks`, but still supported: a cask
-# would land in Casks/ and be shadowed by the root formula the tap already ships.
-brews:
+homebrew_casks:
   - repository:
       owner: jcgay
       name: homebrew-jcgay
       token: "{{ .Env.TAP_GITHUB_TOKEN }}"
-    directory: . # formulae live at the repo root, not in Formula/
+    # no `directory`: Homebrew only discovers casks in Casks/.
     homepage: "https://github.com/jcgay/ballast"
     description: "Show what takes disk space on a Docker daemon and free it safely"
+    # `hooks.post.install` would emit Homebrew's deprecated `postflight` stanza,
+    # so declare the replacement `postflight_steps` ourselves (paths default to
+    # `staged_path`, hence `chdir: "."`).
+    custom_block: |
+      postflight_steps do
+        on_macos do
+          # binary is unsigned: strip the Gatekeeper quarantine flag
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "ballast"], chdir: "."
+        end
+      end
 
 dockers_v2:
   - images:
