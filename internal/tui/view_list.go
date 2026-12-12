@@ -36,6 +36,9 @@ func (m *model) mainLines() []string {
 	if m.group != "" {
 		label = m.group + " · sorted by " + sortNames[m.sortBy]
 	}
+	if m.screen == scrMenu {
+		label = "Quick cleanup · past " + usage.FormatAge(m.age())
+	}
 	lines = append(lines, rule(label, m.width))
 	switch {
 	case m.screen == scrMenu:
@@ -213,7 +216,7 @@ var (
 )
 
 func (m *model) menuLines() []string {
-	lines := []string{boldStyle.Render("Quick cleanup · past " + usage.FormatAge(m.age()))}
+	var lines []string // the title is in the rule line above
 	if m.snap.Partial || m.snap.At.IsZero() {
 		for _, n := range menuNames {
 			lines = append(lines, faintStyle.Render(fmt.Sprintf("  %-20s waiting for disk usage…", n)))

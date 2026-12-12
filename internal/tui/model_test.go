@@ -428,6 +428,21 @@ func TestDetailsOmitUsedByWithoutUsers(t *testing.T) {
 	}
 }
 
+// The rule line names the list ("by type · sorted by size"): behind the menu
+// and the confirmation it would describe something that is not on screen.
+func TestMenuAndConfirmDoNotShowTheListRule(t *testing.T) {
+	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
+	keys(m, "c")
+	got := screen(m)
+	if !strings.Contains(got, "── Quick cleanup · past 24h ─") || strings.Contains(got, "sorted by") {
+		t.Errorf("menu rule line:\n%s", got)
+	}
+	keys(m, "down", "down", "enter")
+	if got := screen(m); strings.Contains(got, "sorted by") || strings.Contains(got, "by type") {
+		t.Errorf("confirmation shows the list rule:\n%s", got)
+	}
+}
+
 func TestRescanDuringScanSaysSo(t *testing.T) {
 	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
 	keys(m, "r")
