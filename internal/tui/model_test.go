@@ -550,3 +550,19 @@ func TestNarrowHomeKeepsHelpAndAge(t *testing.T) {
 		t.Errorf("grouped hint line does not end with %q: %q", "? help", got)
 	}
 }
+
+func TestTabOnHomeDoesNothing(t *testing.T) {
+	m := newTestModel(t, 80, 24, snapshot(usage.Protection{}))
+	home := screen(m)
+	keys(m, "tab")
+	if got := screen(m); got != home {
+		t.Fatalf("tab changed the home screen:\n%s", got)
+	}
+	keys(m, "enter")
+	if got := screen(m); strings.Contains(got, "tab list") {
+		t.Fatalf("group opened on details, want its list:\n%s", got)
+	}
+	if m.details {
+		t.Fatal("details flag set after tab on home then enter")
+	}
+}

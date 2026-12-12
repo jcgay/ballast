@@ -69,7 +69,9 @@ func (m *model) listKey(s string) tea.Cmd {
 			m.rebuild(sel)
 		}
 	case "tab":
-		m.details = !m.details
+		if n := m.selected(); n != nil && n.Object != nil { // groups have no details
+			m.details = !m.details
+		}
 	case "s":
 		m.sortBy = (m.sortBy + 1) % 3
 		m.rebuild(m.selectedKey())
