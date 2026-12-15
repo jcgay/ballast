@@ -10,7 +10,7 @@ require (
 	github.com/docker/go-connections v0.8.2
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
-	golang.org/x/sys v0.47.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
